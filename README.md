@@ -17,7 +17,7 @@ src/
     menu.tsx      menu (most items arrive in later phases)
     lab.tsx       developer lab for the Phase 0 tests (removed before release)
   components/     shared UI (AppText, Money, Donut, CategoryIcon, Snackbar, …)
-    entry/        the Add / Edit sheet and its calendar
+    entry/        the Add / Edit sheet
     home/         the Home screen's cards
   db/             schema, connection, live queries, queries, backup import, seed data
     testing/      runs the real queries on Node's SQLite for the tests

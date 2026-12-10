@@ -21,11 +21,11 @@ import { activeCategories, getCategory } from '@/db/queries';
 import type { Category, Entry } from '@/db/schema';
 import { getCurrency } from '@/lib/currency';
 import { formatDay, relativeDayLabel, today } from '@/lib/date';
+import { pickDate } from '@/lib/pickDate';
 import { hasOperator, MAX_EXPRESSION_LENGTH, normalizeAmountText } from '@/lib/keypad';
 import { evaluateAmount, formatMoney, minorToExpression } from '@/lib/money';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { DayPicker } from './DayPicker';
 import { SheetTextInput } from './SheetTextInput';
 
 type EntryType = 'EXPENSE' | 'INCOME';
@@ -35,7 +35,6 @@ export type EntrySheetRequest = { mode: 'add'; type: EntryType; currency: string
 type Props = { request: EntrySheetRequest; onClose: () => void };
 
 const NOTE_MAX = 200;
-const CALENDAR_HEIGHT = 232;
 
 /** Everything the form starts with, worked out once when the sheet opens. */
 function initialState(request: EntrySheetRequest) {
@@ -103,7 +102,6 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
   const [categoryId, setCategoryId] = useState<number | null>(init.categoryId);
   const [day, setDay] = useState(init.day);
   const [note, setNote] = useState(init.note);
-  const [showCalendar, setShowCalendar] = useState(false);
   // Only focus() is used. (The sheet input's ref type differs between Android and web.)
   const amountInput = useRef<{ focus: () => void } | null>(null);
 
@@ -160,9 +158,9 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
     close();
   }
 
-  function toggleCalendar() {
-    if (!showCalendar) Keyboard.dismiss();
-    setShowCalendar((v) => !v);
+  function chooseDate() {
+    Keyboard.dismiss();
+    pickDate(day, setDay);
   }
 
   return (
@@ -184,7 +182,6 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
             ref={amountInput as never}
             value={expr}
             onChangeText={(text) => setExpr(normalizeAmountText(text, decimals))}
-            onFocus={() => setShowCalendar(false)}
             // New entries start typing straight away; edits open with the keyboard closed.
             autoFocus={!original}
             keyboardType="decimal-pad"
@@ -212,13 +209,13 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
       <CategoryStrip categories={cats} selectedId={categoryId} onSelect={setCategoryId} />
 
       <View style={styles.chips}>
-        <Chip icon="calendar-blank-outline" label={relativeDayLabel(day)} active={showCalendar} onPress={toggleCalendar} />
+        {/* Dark when the entry isn't for today, so a back-dated entry stands out. */}
+        <Chip icon="calendar-blank-outline" label={relativeDayLabel(day)} active={day !== today()} onPress={chooseDate} />
         <View style={[styles.noteChip, { borderRadius: t.radius.full, backgroundColor: t.c.surface }]}>
           <MaterialCommunityIcons name="note-text-outline" size={18} color={t.c.textMuted} />
           <SheetTextInput
             value={note}
             onChangeText={setNote}
-            onFocus={() => setShowCalendar(false)}
             placeholder="Add note"
             placeholderTextColor={t.c.textMuted}
             maxLength={NOTE_MAX}
@@ -231,16 +228,6 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
         </View>
       </View>
 
-      {showCalendar ? (
-        <DayPicker
-          height={CALENDAR_HEIGHT}
-          value={day}
-          onChange={(d) => {
-            setDay(d);
-            setShowCalendar(false);
-          }}
-        />
-      ) : null}
 
       <Pressable
         disabled={!canSave}
@@ -383,7 +370,6 @@ function Chip({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityState={{ expanded: active }}
       style={[
         styles.chip,
         grow && styles.grow,

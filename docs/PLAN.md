@@ -67,7 +67,7 @@ Developer: MERN background, a little React Native.
 
 - Add sheet: Expense / Income switch, amount typed on the **phone's number keyboard** (your choice after testing on the Y11; it replaced our own keypad), categories in two rows that scroll sideways, the last-used category already picked. A normal add: open, type the amount, press ✓ on the keyboard.
 - Commas count as a decimal point; `+` and `−` sums still work if the keyboard has those keys.
-- Date chip opens a calendar (weeks start Saturday, today circled); the note is typed right in its chip.
+- Date chip opens **Android's own date picker** (weeks start Saturday, "Today" button, no future days); the chip turns dark for a back-dated entry. Replaced our in-sheet calendar, which made the sheet tall and pushed Save down. The note is typed right in its chip.
 - Every save, edit and delete shows an Undo bar for 5 seconds.
 - Recent list: tap a row to edit it; swipe left to delete it. TalkBack users get a "Delete" action on each row.
 - Edit sheet has a delete button; if the entry was deleted meanwhile it says so instead of showing an empty form.
