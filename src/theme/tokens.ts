@@ -60,3 +60,24 @@ export const categoryColors = [
   '#E5484D', '#D6336C', '#9B5DE5', '#2F80ED', '#1E3A8A', '#12A4B7',
   '#1FA37A', '#0F766E', '#65A30D', '#F2B705', '#A0522D',
 ] as const;
+
+/** Names TalkBack reads for the palette (a hex code means nothing when heard). */
+export const categoryColorNames: Record<(typeof categoryColors)[number], string> = {
+  '#FF5A1F': 'Orange',
+  '#FF8A4C': 'Light orange',
+  '#C2410C': 'Burnt orange',
+  '#141210': 'Black',
+  '#4A4540': 'Dark grey',
+  '#6E655C': 'Grey',
+  '#E5484D': 'Red',
+  '#D6336C': 'Pink',
+  '#9B5DE5': 'Purple',
+  '#2F80ED': 'Blue',
+  '#1E3A8A': 'Navy',
+  '#12A4B7': 'Cyan',
+  '#1FA37A': 'Green',
+  '#0F766E': 'Teal',
+  '#65A30D': 'Lime',
+  '#F2B705': 'Yellow',
+  '#A0522D': 'Brown',
+};

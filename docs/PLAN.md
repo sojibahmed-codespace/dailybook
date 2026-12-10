@@ -74,6 +74,19 @@ Developer: MERN background, a little React Native.
 - Tests: 62, including add / edit / delete / undo and the last-used category against real SQLite.
 - Still to measure on the Y11: sheet open time (target 150 ms) and the note field with the phone keyboard.
 
+### Phase 3 results
+
+- **Categories screen** (Menu → Categories): Expense / Income tabs. Each row shows its icon, name and how many entries use it. **Reorder** mode shows up/down arrows, and the Add sheet uses the same order.
+- **Archived** section (folded away): archived categories leave the Add sheet, but their entries keep their name, icon and colour on Home, in totals, the donut and the recent list. **Restore** puts a category back at the end.
+- **New / Edit category:** live preview, name (up to 30 characters; names can't repeat within a type, ignoring case in any alphabet), 17 colours, and **Icons** (63, searchable by everyday words like "bus", "rent", "salary") or **Emoji** (a grid, or type/paste any emoji, including family, skin-tone and flag emoji).
+- A used category can only be **archived**; an unused one can be **deleted**. Both show Undo. At least one category of each type always stays.
+- Restoring from the editor saves a changed name first, so a name clash is fixed in one step.
+- The editor keeps the Save button and the field you're typing in above the keyboard. Dark mode: every colour has an outline and the choice has a ring. TalkBack reads colour names ("Purple") and icon names, and hears errors and Undo bars (which stay 15 s when TalkBack is on).
+- **Import (Merge) is now safe after archiving or renaming:** a backup category goes to the matching category, archived ones included, and an empty copy is never added. Importing the same backup twice still adds nothing.
+- Reviewed by independent reviewers with adversarial checks; 11 confirmed issues were fixed, and a second review of those fixes caught 6 more (import duplicates, Undo after reordering, non-English name case, dark-mode swatches, keyboard covering fields, unsaved edits lost on Restore, TalkBack labels and announcements, long imported names).
+- Tests: 102, including archive/restore/delete/undo, order, names and the import cases against real SQLite.
+- Still to check on the Y11: the keyboard on the edit screen (search box and Save button stay visible).
+
 ### Spikes (small experiments in week 1 before committing)
 
 - **S1 — Bottom sheet.** Compare the native `@expo/ui` `ModalBottomSheet` (via its gorhom-compatible wrapper) against `@gorhom/bottom-sheet`. Pass condition: opens in under 150 ms, the keypad/keyboard doesn't push or cover the Save button, and swipe-to-close feels native. Pick the winner.

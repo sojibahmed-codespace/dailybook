@@ -1,3 +1,4 @@
+import { nameKey } from '@/lib/categoryIcons';
 import type { ImportRows } from '@/lib/coinpie';
 
 import type { SqlExecutor } from './executor';
@@ -18,9 +19,14 @@ export type ImportResult = {
  * Writes prepared backup rows in one transaction.
  *
  * replace: deletes all entries, categories, people and loans first.
- * merge:   keeps existing data; reuses categories with the same type and name,
- *          people with the same name, and skips rows already imported, so
- *          importing the same backup twice adds nothing.
+ * merge:   keeps existing data and skips rows already imported, so importing
+ *          the same backup twice adds nothing. A backup category goes to the
+ *          category with the same type and name (ignoring case): an active one
+ *          if there is one, else an archived one, so archiving a category
+ *          doesn't make it come back. A category with no match is only added
+ *          when a new entry needs it (or it has no entries in the backup at
+ *          all), so renaming one doesn't bring back an empty copy.
+ *          People with the same name are reused.
  */
 export function importRows(sql: SqlExecutor, rows: ImportRows, mode: ImportMode, now: number = Date.now()): ImportResult {
   const result: ImportResult = {
@@ -41,25 +47,45 @@ export function importRows(sql: SqlExecutor, rows: ImportRows, mode: ImportMode,
       sql.run('DELETE FROM categories WHERE 1');
     }
 
-    // Categories: match active ones by type + name (case-insensitive).
-    const existingCats = sql.all<{ id: number; type: string; name: string }>(
-      'SELECT id, type, name FROM categories WHERE archived_at IS NULL',
+    // Entries already in the database (or twice in the backup) are skipped.
+    const entryKey = (amount: number, day: number, createdAt: number) => `${amount}:${day}:${createdAt}`;
+    const seen = new Set(
+      sql
+        .all<{ amount: number; epoch_day: number; created_at: number }>('SELECT amount, epoch_day, created_at FROM entries')
+        .map((e) => entryKey(e.amount, e.epoch_day, e.created_at)),
     );
-    const catByName = new Map(existingCats.map((c) => [`${c.type}:${c.name.toLocaleLowerCase()}`, c.id]));
+    const freshEntries = rows.entries.filter((e) => {
+      const k = entryKey(e.amount, e.epochDay, e.createdAt);
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    result.duplicatesSkipped += rows.entries.length - freshEntries.length;
+    const neededKeys = new Set(freshEntries.map((e) => e.categoryKey));
+    const usedInBackup = new Set(rows.entries.map((e) => e.categoryKey));
+
+    // Categories: match by type + name, preferring an active one, then the most recently archived.
+    const existingCats = sql.all<{ id: number; type: string; name: string; archived_at: number | null }>(
+      'SELECT id, type, name, archived_at FROM categories ORDER BY archived_at IS NULL, archived_at, id',
+    );
+    // Later rows win: archived oldest -> newest, then active ones.
+    const catByName = new Map(existingCats.map((c) => [`${c.type}:${nameKey(c.name)}`, c.id]));
     const maxPos = new Map(
       sql
-        .all<{ type: string; pos: number }>('SELECT type, MAX(position) AS pos FROM categories GROUP BY type')
+        .all<{ type: string; pos: number }>('SELECT type, MAX(position) AS pos FROM categories WHERE archived_at IS NULL GROUP BY type')
         .map((r) => [r.type, r.pos]),
     );
     const catId = new Map<number, number>();
+    const addedHere = new Set<number>(); // so "matched yours" counts only categories that were there before
     for (const c of [...rows.categories].sort((a, b) => a.position - b.position)) {
-      const k = `${c.type}:${c.name.toLocaleLowerCase()}`;
+      const k = `${c.type}:${nameKey(c.name)}`;
       const found = catByName.get(k);
       if (found !== undefined) {
         catId.set(c.key, found);
-        result.categoriesMatched++;
+        if (!addedHere.has(found)) result.categoriesMatched++;
         continue;
       }
+      if (mode === 'merge' && !neededKeys.has(c.key) && usedInBackup.has(c.key)) continue;
       const position = (maxPos.get(c.type) ?? 0) + 1;
       maxPos.set(c.type, position);
       const { lastInsertRowId } = sql.run(
@@ -68,23 +94,11 @@ export function importRows(sql: SqlExecutor, rows: ImportRows, mode: ImportMode,
       );
       catId.set(c.key, lastInsertRowId);
       catByName.set(k, lastInsertRowId);
+      addedHere.add(lastInsertRowId);
       result.categoriesAdded++;
     }
 
-    // Entries, skipping ones that are already there.
-    const entryKey = (amount: number, day: number, createdAt: number) => `${amount}:${day}:${createdAt}`;
-    const existingEntries = new Set(
-      sql
-        .all<{ amount: number; epoch_day: number; created_at: number }>('SELECT amount, epoch_day, created_at FROM entries')
-        .map((e) => entryKey(e.amount, e.epoch_day, e.created_at)),
-    );
-    for (const e of rows.entries) {
-      const k = entryKey(e.amount, e.epochDay, e.createdAt);
-      if (existingEntries.has(k)) {
-        result.duplicatesSkipped++;
-        continue;
-      }
-      existingEntries.add(k);
+    for (const e of freshEntries) {
       sql.run(
         'INSERT INTO entries (amount, currency, category_id, epoch_day, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
         [e.amount, e.currency, catId.get(e.categoryKey)!, e.epochDay, e.note, e.createdAt, e.createdAt],

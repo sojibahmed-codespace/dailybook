@@ -10,7 +10,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 type Item = { icon: keyof typeof MaterialCommunityIcons.glyphMap; label: string; href?: Href };
 
 const ITEMS: Item[] = [
-  { icon: 'shape-outline', label: 'Categories' },
+  { icon: 'shape-outline', label: 'Categories', href: '/categories' },
   { icon: 'chart-box-outline', label: 'Statistics' },
   { icon: 'account-cash-outline', label: 'Lend & Borrow' },
   { icon: 'cog-outline', label: 'Settings' },

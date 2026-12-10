@@ -126,7 +126,7 @@ export function activeCategories(type: 'EXPENSE' | 'INCOME') {
     .select()
     .from(categories)
     .where(and(eq(categories.type, type), isNull(categories.archivedAt)))
-    .orderBy(asc(categories.position))
+    .orderBy(asc(categories.position), asc(categories.id))
     .all();
 }
 

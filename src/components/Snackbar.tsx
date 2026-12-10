@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,6 +14,15 @@ import { AppText } from './AppText';
 type Snack = { id: number; message: string; actionLabel?: string; onAction?: () => void };
 
 const HIDE_AFTER_MS = 5000;
+/** With TalkBack on, reaching the Undo button takes longer. */
+const HIDE_AFTER_MS_SCREEN_READER = 15000;
+let screenReaderOn = false;
+if (Platform.OS === 'android') {
+  AccessibilityInfo.isScreenReaderEnabled()
+    .then((on) => (screenReaderOn = on))
+    .catch(() => {});
+  AccessibilityInfo.addEventListener('screenReaderChanged', (on: boolean) => (screenReaderOn = on));
+}
 let current: Snack | null = null;
 let nextId = 1;
 const listeners = new Set<() => void>();
@@ -22,6 +31,8 @@ const emit = () => listeners.forEach((l) => l());
 export function showSnackbar(message: string, action?: { label: string; onPress: () => void }) {
   current = { id: nextId++, message, actionLabel: action?.label, onAction: action?.onPress };
   emit();
+  // A view that appears with its text already set isn't reliably read out, so say it.
+  AccessibilityInfo.announceForAccessibility(action ? `${message}. ${action.label} available.` : message);
 }
 
 export function hideSnackbar() {
@@ -44,9 +55,12 @@ export function SnackbarHost() {
 
   useEffect(() => {
     if (!snack) return;
-    const timer = setTimeout(() => {
-      if (current?.id === snack.id) hideSnackbar();
-    }, HIDE_AFTER_MS);
+    const timer = setTimeout(
+      () => {
+        if (current?.id === snack.id) hideSnackbar();
+      },
+      screenReaderOn ? HIDE_AFTER_MS_SCREEN_READER : HIDE_AFTER_MS,
+    );
     return () => clearTimeout(timer);
   }, [snack]);
 
@@ -57,7 +71,6 @@ export function SnackbarHost() {
         key={snack.id}
         entering={FadeInDown.duration(160)}
         exiting={FadeOutDown.duration(120)}
-        accessibilityLiveRegion="polite"
         style={[styles.bar, { backgroundColor: t.c.ink, borderRadius: t.radius.tile }]}
       >
         <AppText variant="label" color={t.c.onInk} style={styles.grow} numberOfLines={2}>
@@ -68,8 +81,9 @@ export function SnackbarHost() {
             accessibilityRole="button"
             hitSlop={8}
             onPress={() => {
-              snack.onAction?.();
+              // Hide first: the action may show a new message (e.g. "Couldn't undo").
               hideSnackbar();
+              snack.onAction?.();
             }}
             style={styles.action}
           >

@@ -54,6 +54,55 @@ describe('importRows', () => {
     expect(count(t, 'loan_entries')).toBe(4);
   });
 
+  it('merge after archiving a category: it stays archived and gets its entries', () => {
+    const t = createTestDatabase();
+    const rows = buildImportRows(sampleBackup(), opts);
+    importRows(t.executor, rows, 'merge', 1);
+    t.raw.exec("UPDATE categories SET archived_at = 7 WHERE name = 'Transport'");
+    const again = importRows(t.executor, rows, 'merge', 2);
+    expect(again).toMatchObject({ categoriesAdded: 0, entriesAdded: 0 });
+    expect(t.raw.prepare("SELECT COUNT(*) AS n FROM categories WHERE name = 'Transport' AND archived_at IS NULL").get()).toEqual({ n: 0 });
+
+    // A newer backup with another Transport entry adds it to the archived category, not a new copy.
+    const newer = buildImportRows(sampleBackup(), opts);
+    newer.entries.push({ ...newer.entries.find((x) => x.amount === 1000)!, createdAt: 999 });
+    const r = importRows(t.executor, newer, 'merge', 3);
+    expect(r).toMatchObject({ categoriesAdded: 0, entriesAdded: 1 });
+    expect(
+      t.raw.prepare("SELECT COUNT(*) AS n FROM entries JOIN categories c ON c.id = category_id WHERE c.name = 'Transport'").get(),
+    ).toEqual({ n: 2 });
+    expect(t.raw.prepare("SELECT COUNT(*) AS n FROM categories WHERE name = 'Transport'").get()).toEqual({ n: 1 });
+  });
+
+  it('merge after renaming a category does not bring back an empty copy', () => {
+    const t = createTestDatabase();
+    const rows = buildImportRows(sampleBackup(), opts);
+    importRows(t.executor, rows, 'merge', 1);
+    t.raw.exec("UPDATE categories SET name = 'Travel' WHERE name = 'Transport'");
+    const again = importRows(t.executor, rows, 'merge', 2);
+    expect(again.categoriesAdded).toBe(0);
+    expect(t.raw.prepare("SELECT COUNT(*) AS n FROM categories WHERE name = 'Transport'").get()).toEqual({ n: 0 });
+  });
+
+  it('counts only categories that were already there as matched', () => {
+    const t = createTestDatabase();
+    const rows = buildImportRows(sampleBackup(), opts);
+    rows.categories.push({ ...rows.categories.find((x) => x.name === 'Transport')!, key: 9998, name: 'transport' });
+    const r = importRows(t.executor, rows, 'replace', 1);
+    expect(r.categoriesMatched).toBe(0);
+  });
+
+  it('matches category names ignoring case in any alphabet', () => {
+    const t = createTestDatabase();
+    t.raw.exec(`INSERT INTO categories (name, type, icon, color, position, created_at) VALUES ('TRANSPORT', 'EXPENSE', 'bus', '#2F80ED', 1, 1), ('ÉDUCATION', 'EXPENSE', 'school', '#6E655C', 2, 1)`);
+    const rows = buildImportRows(sampleBackup(), opts);
+    rows.categories.push({ ...rows.categories[0]!, key: 9999, name: 'éducation' });
+    const r = importRows(t.executor, rows, 'merge', 1);
+    expect(t.raw.prepare("SELECT COUNT(*) AS n FROM categories WHERE lower(name) = 'transport'").get()).toEqual({ n: 1 });
+    expect(t.raw.prepare("SELECT COUNT(*) AS n FROM categories WHERE name LIKE '%DUCATION' OR name LIKE '%ducation'").get()).toEqual({ n: 1 });
+    expect(r.categoriesMatched).toBeGreaterThanOrEqual(2);
+  });
+
   it('gives Rony one balance after merging the two Ronys', () => {
     const t = createTestDatabase();
     importRows(t.executor, buildImportRows(sampleBackup(), opts), 'replace', 1);
