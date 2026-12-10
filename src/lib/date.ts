@@ -78,3 +78,23 @@ export function formatRange({ start, end }: DayRange): string {
   const left = `${a.day} ${MONTHS_SHORT[a.month - 1]}${a.year !== b.year ? ` ${a.year}` : ''}`;
   return `${left} – ${b.day} ${MONTHS_SHORT[b.month - 1]} ${b.year}`;
 }
+
+/**
+ * Calendar page for a month: weeks of 7 cells starting on the week-start day
+ * (Saturday). Cells outside the month are null.
+ */
+export function monthGrid(year: number, month: number, weekStart: number = WEEK_START): (EpochDay | null)[][] {
+  const { start, end } = monthRange(year, month);
+  const lead = (weekday(start) - weekStart + 7) % 7;
+  const cells: (EpochDay | null)[] = Array.from({ length: lead }, () => null);
+  for (let d = start; d <= end; d++) cells.push(d);
+  while (cells.length % 7 !== 0) cells.push(null);
+  const weeks: (EpochDay | null)[][] = [];
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  return weeks;
+}
+
+/** Weekday names in calendar order, starting on the week-start day. */
+export function weekdayHeaders(weekStart: number = WEEK_START): string[] {
+  return Array.from({ length: 7 }, (_, i) => WEEKDAYS_SHORT[(weekStart + i) % 7]!);
+}

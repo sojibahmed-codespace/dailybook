@@ -96,3 +96,13 @@ export function evaluateAmount(expr: string, currencyCode: string): number | nul
 export function percentOf(part: number, total: number): number {
   return total === 0 ? 0 : Math.round((part / total) * 100);
 }
+
+/** Minor units back to what the keypad would type: 12050 BDT → "120.5", 12000 → "120". */
+export function minorToExpression(minor: number, currencyCode: string): string {
+  const { decimals } = getCurrency(currencyCode);
+  const abs = Math.abs(Math.trunc(minor));
+  if (decimals === 0) return String(abs);
+  const unit = 10 ** decimals;
+  const frac = String(abs % unit).padStart(decimals, '0').replace(/0+$/, '');
+  return `${Math.floor(abs / unit)}${frac ? `.${frac}` : ''}`;
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addMonths, formatDay, formatRange, fromEpochDay, monthRange, relativeDayLabel,
-  toEpochDay, today, weekday, weekRange, yearRange,
+  toEpochDay, today, weekday, weekRange, yearRange, monthGrid, weekdayHeaders,
 } from './date';
 
 describe('epoch days', () => {
@@ -67,5 +67,21 @@ describe('labels', () => {
   it('formats ranges', () => {
     expect(formatRange(weekRange(20795))).toBe('5 Dec – 11 Dec 2026');
     expect(formatRange({ start: toEpochDay(2026, 12, 26), end: toEpochDay(2027, 1, 1) })).toBe('26 Dec 2026 – 1 Jan 2027');
+  });
+});
+
+describe('calendar grid (Saturday start)', () => {
+  it('starts December 2026 on its Tuesday the 1st, in the 4th column', () => {
+    const g = monthGrid(2026, 12);
+    expect(weekdayHeaders()).toEqual(['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri']);
+    expect(g[0]).toEqual([null, null, null, toEpochDay(2026, 12, 1), toEpochDay(2026, 12, 2), toEpochDay(2026, 12, 3), toEpochDay(2026, 12, 4)]);
+    expect(g.flat().filter((d) => d !== null)).toHaveLength(31);
+    expect(g.every((w) => w.length === 7)).toBe(true);
+    expect(g.at(-1)!.at(-1)).toBeNull(); // 31 Dec is a Thursday
+  });
+
+  it('has no empty first row when the month starts on a Saturday', () => {
+    // 1 August 2026 is a Saturday
+    expect(monthGrid(2026, 8)[0]![0]).toBe(toEpochDay(2026, 8, 1));
   });
 });

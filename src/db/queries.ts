@@ -142,6 +142,10 @@ export function entryCount(): number {
   return db.select({ n: count() }).from(entries).get()?.n ?? 0;
 }
 
+export function getCategory(id: number) {
+  return db.select().from(categories).where(eq(categories.id, id)).get();
+}
+
 /* ---- Developer lab helpers (spikes S2/S3). Test rows are marked by note. ---- */
 
 export const TEST_NOTE = '__lab_test__';

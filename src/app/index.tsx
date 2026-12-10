@@ -2,11 +2,12 @@ import { BottomSheetBackdrop, type BottomSheetBackdropProps, BottomSheetModal, B
 import { router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AddSheetPrototype } from '@/components/AddSheetPrototype';
 import { AppText } from '@/components/AppText';
+import { EntrySheet, type EntrySheetRequest } from '@/components/entry/EntrySheet';
 import { BOTTOM_ACTIONS_HEIGHT, BottomActions } from '@/components/home/BottomActions';
 import { BreakdownCard } from '@/components/home/BreakdownCard';
 import { PeriodSwitcher } from '@/components/home/PeriodSwitcher';
@@ -45,13 +46,15 @@ export default function Home() {
   const loadSummary = useCallback(() => periodSummary(currency, range), [currency, range]);
   const summary = useLiveQuery(['entries', 'categories', 'loan_entries'], loadSummary);
 
-  // Add sheet (Phase 2 makes it save; for now it's the preview from the Lab).
+  // Add / Edit sheet. `opened` remounts the form each time so it starts fresh.
   const sheet = useRef<BottomSheetModal>(null);
-  const [sheetType, setSheetType] = useState<'EXPENSE' | 'INCOME'>('EXPENSE');
-  const openSheet = useCallback((type: 'EXPENSE' | 'INCOME') => {
-    setSheetType(type);
+  const [request, setRequest] = useState<{ opened: number; value: EntrySheetRequest } | null>(null);
+  const openSheet = useCallback((value: EntrySheetRequest) => {
+    setRequest((p) => ({ opened: (p?.opened ?? 0) + 1, value }));
     sheet.current?.present();
   }, []);
+  const closeSheet = useCallback(() => sheet.current?.dismiss(), []);
+  const onEdit = useCallback((id: number) => openSheet({ mode: 'edit', id }), [openSheet]);
   const renderBackdrop = useCallback(
     (p: BottomSheetBackdropProps) => <BottomSheetBackdrop {...p} appearsOnIndex={0} disappearsOnIndex={-1} />,
     [],
@@ -113,12 +116,15 @@ export default function Home() {
 
             <SummaryCard summary={summary} currency={currency} previousMonthName={prevMonthName} />
             <BreakdownCard currency={currency} range={range} monthName={monthName} />
-            <RecentList currency={currency} range={range} />
+            <RecentList currency={currency} range={range} onEdit={onEdit} />
           </>
         )}
       </ScrollView>
 
-      <BottomActions onIncome={() => openSheet('INCOME')} onExpense={() => openSheet('EXPENSE')} />
+      <BottomActions
+        onIncome={() => openSheet({ mode: 'add', type: 'INCOME', currency })}
+        onExpense={() => openSheet({ mode: 'add', type: 'EXPENSE', currency })}
+      />
 
       <BottomSheetModal
         ref={sheet}
@@ -126,9 +132,12 @@ export default function Home() {
         backdropComponent={renderBackdrop}
         backgroundStyle={{ backgroundColor: t.c.bg }}
         handleIndicatorStyle={{ backgroundColor: t.c.textFaint }}
+        keyboardBlurBehavior="restore"
+        android_keyboardInputMode="adjustResize"
+        onDismiss={() => setRequest(null)}
       >
-        <BottomSheetView style={{ paddingBottom: insets.bottom + 8 }}>
-          <AddSheetPrototype type={sheetType} preview onDone={() => sheet.current?.dismiss()} />
+        <BottomSheetView style={{ paddingBottom: insets.bottom + 12 }}>
+          {request ? <EntrySheet key={request.opened} request={request.value} onClose={closeSheet} /> : null}
         </BottomSheetView>
       </BottomSheetModal>
     </View>

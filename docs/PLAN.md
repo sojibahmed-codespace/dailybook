@@ -63,6 +63,16 @@ Developer: MERN background, a little React Native.
 - The + Income / − Expenses buttons open the Phase 0 sheet as a preview; saving comes in Phase 2.
 - **Tests:** 51 unit tests, including the importer (Replace, Add, Add twice, rollback on error) run against real SQLite.
 
+### Phase 2 results
+
+- Add sheet: Expense / Income switch, our keypad (with + and − for sums), categories in two rows that scroll sideways, the last-used category already picked. A normal add is 3 taps: open, amount, Save.
+- Date chip opens a calendar in place of the keypad (weeks start Saturday, today circled); note chip opens a text field.
+- Every save, edit and delete shows an Undo bar for 5 seconds.
+- Recent list: tap a row to edit it; swipe left to delete it. TalkBack users get a "Delete" action on each row.
+- Edit sheet has a delete button; if the entry was deleted meanwhile it says so instead of showing an empty form.
+- Tests: 62, including add / edit / delete / undo and the last-used category against real SQLite.
+- Still to measure on the Y11: sheet open time (target 150 ms) and the note field with the phone keyboard.
+
 ### Spikes (small experiments in week 1 before committing)
 
 - **S1 — Bottom sheet.** Compare the native `@expo/ui` `ModalBottomSheet` (via its gorhom-compatible wrapper) against `@gorhom/bottom-sheet`. Pass condition: opens in under 150 ms, the keypad/keyboard doesn't push or cover the Save button, and swipe-to-close feels native. Pick the winner.

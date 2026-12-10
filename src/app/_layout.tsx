@@ -13,6 +13,7 @@ import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppText } from '@/components/AppText';
+import { SnackbarHost } from '@/components/Snackbar';
 import { db } from '@/db/client';
 import { seedIfEmpty } from '@/db/seed';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -84,6 +85,7 @@ export default function RootLayout() {
               <BottomSheetModalProvider>
                 <AppStack />
               </BottomSheetModalProvider>
+              <SnackbarHost />
             </DatabaseGate>
           </Suspense>
         </DatabaseErrorBoundary>

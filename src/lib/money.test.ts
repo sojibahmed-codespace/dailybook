@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateAmount, formatMoney, parseAmount, percentOf } from './money';
+import { evaluateAmount, formatMoney, minorToExpression, parseAmount, percentOf } from './money';
 
 describe('formatMoney', () => {
   it('formats whole taka without decimals, grouped by thousands', () => {
@@ -68,5 +68,19 @@ describe('percentOf', () => {
   it('rounds and handles zero', () => {
     expect(percentOf(105500, 216500)).toBe(49);
     expect(percentOf(1, 0)).toBe(0);
+  });
+});
+
+describe('minorToExpression', () => {
+  it('turns stored amounts back into keypad text', () => {
+    expect(minorToExpression(12000, 'BDT')).toBe('120');
+    expect(minorToExpression(12050, 'BDT')).toBe('120.5');
+    expect(minorToExpression(5, 'BDT')).toBe('0.05');
+    expect(minorToExpression(1234, 'KWD')).toBe('1.234');
+    expect(minorToExpression(500, 'JPY')).toBe('500');
+  });
+
+  it('round-trips through evaluateAmount', () => {
+    for (const n of [1, 99, 100, 12345, 999999999]) expect(evaluateAmount(minorToExpression(n, 'BDT'), 'BDT')).toBe(n);
   });
 });

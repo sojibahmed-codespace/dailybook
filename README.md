@@ -16,7 +16,8 @@ src/
     import.tsx    import a CoinPie backup (preview, then Add or Replace)
     menu.tsx      menu (most items arrive in later phases)
     lab.tsx       developer lab for the Phase 0 tests (removed before release)
-  components/     shared UI (AppText, Money, Donut, Keypad, CategoryIcon, …)
+  components/     shared UI (AppText, Money, Donut, Keypad, CategoryIcon, Snackbar, …)
+    entry/        the Add / Edit sheet and its calendar
     home/         the Home screen's cards
   db/             schema, connection, live queries, queries, backup import, seed data
     testing/      runs the real queries on Node's SQLite for the tests
@@ -31,7 +32,7 @@ drizzle/          generated SQL migrations (don't edit by hand)
 ## Everyday commands
 
 ```bash
-npm test               # unit tests (money, dates, keypad, real SQL queries, backup import)
+npm test               # unit tests (money, dates, keypad, real SQL queries, backup import, add/edit/delete)
 npm run typecheck      # TypeScript
 npx expo lint          # lint
 npm run db:generate    # after changing src/db/schema.ts: creates a new migration
