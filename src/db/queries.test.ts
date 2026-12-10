@@ -1,90 +1,113 @@
-import { readFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
-import path from 'node:path';
-
-import { drizzle } from 'drizzle-orm/sqlite-proxy';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { monthRange, toEpochDay } from '@/lib/date';
 
-import * as schema from './schema';
+import { createTestDatabase } from './testing/nodeSqlite';
 
-// Run the app's real queries against Node's built-in SQLite, using the
-// same migration file the app ships.
-const raw = new DatabaseSync(':memory:');
-const proxy = drizzle(
-  async (sql, params, method) => {
-    const stmt = raw.prepare(sql);
-    if (method === 'run') {
-      stmt.run(...(params as never[]));
-      return { rows: [] };
-    }
-    stmt.setReturnArrays(true);
-    const rows = stmt.all(...(params as never[])) as unknown as unknown[][];
-    return { rows: method === 'get' ? (rows[0] ?? []) : rows } as never;
-  },
-  { schema },
-);
+const t = createTestDatabase();
+vi.mock('./client', () => ({ db: t.db }));
+const q = await import('./queries');
 
-vi.mock('./client', () => ({ db: proxy }));
-const { totalsByCategory, activeCategories } = await import('./queries');
+const d = (day: number, month = 12) => toEpochDay(2026, month, day);
 
 beforeAll(() => {
-  const migration = readFileSync(path.join(__dirname, '../../drizzle/0000_init.sql'), 'utf8');
-  for (const stmt of migration.split('--> statement-breakpoint')) raw.exec(stmt);
   const now = Date.now();
-  raw.exec(`
+  t.raw.exec(`
     INSERT INTO categories (id, name, type, icon, color, position, created_at) VALUES
       (1, 'Food', 'EXPENSE', 'silverware-fork-knife', '#FF5A1F', 1, ${now}),
       (2, 'Transport', 'EXPENSE', 'bus', '#2F80ED', 2, ${now}),
       (3, 'Old', 'EXPENSE', 'bus', '#000000', 3, ${now}),
       (11, 'Salary', 'INCOME', 'cash', '#1FA37A', 1, ${now});
     UPDATE categories SET archived_at = ${now} WHERE id = 3;
+    INSERT INTO people (id, name, created_at) VALUES (1, 'Rony', ${now}), (2, 'Nafis', ${now}), (3, 'Settled', ${now});
   `);
-  const ins = raw.prepare(
-    'INSERT INTO entries (amount, currency, category_id, epoch_day, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+  const ins = t.raw.prepare(
+    'INSERT INTO entries (amount, currency, category_id, epoch_day, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
   );
-  const d = (day: number) => toEpochDay(2026, 12, day);
-  ins.run(47000, 'BDT', 1, d(8), now, now);
-  ins.run(11000, 'BDT', 2, d(7), now, now);
-  ins.run(5000, 'BDT', 1, d(1), now, now);
-  ins.run(2000, 'BDT', 3, d(2), now, now); // archived category still counts
-  ins.run(999, 'USD', 1, d(8), now, now); // other currency: excluded
-  ins.run(7000, 'BDT', 1, toEpochDay(2026, 11, 30), now, now); // previous month: excluded
-  ins.run(2200000, 'BDT', 11, d(8), now, now); // income: excluded from expenses
+  ins.run(47000, 'BDT', 1, d(8), 'Lunch', 3, 3);
+  ins.run(11000, 'BDT', 2, d(7), null, 2, 2);
+  ins.run(5000, 'BDT', 1, d(1), null, 1, 1);
+  ins.run(2000, 'BDT', 3, d(2), null, 4, 4); // archived category still counts
+  ins.run(999, 'USD', 1, d(8), null, 5, 5); // other currency
+  ins.run(7000, 'BDT', 1, d(30, 11), null, 6, 6); // November
+  ins.run(2200000, 'BDT', 11, d(8), null, 7, 7); // income
+  ins.run(100000, 'BDT', 11, d(3, 11), null, 8, 8); // November income
+  const loan = t.raw.prepare(
+    'INSERT INTO loan_entries (person_id, dir, amount, currency, epoch_day, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+  );
+  loan.run(1, 'GAVE', 300000, 'BDT', d(11, 11), 1); // November: lent ৳3,000
+  loan.run(1, 'GOT', 50000, 'BDT', d(5), 2); // December: paid back ৳500
+  loan.run(2, 'GAVE', 6000, 'BDT', d(10), 3); // December: lent ৳60
+  loan.run(3, 'GAVE', 1000, 'BDT', d(1), 4);
+  loan.run(3, 'GOT', 1000, 'BDT', d(2), 5); // settled
 });
 
 describe('totalsByCategory', () => {
-  it('sums one month, one currency, one type, biggest first', async () => {
-    const rows = await totalsByCategory('EXPENSE', 'BDT', monthRange(2026, 12));
+  it('sums one month, one currency, one type, biggest first', () => {
+    const rows = q.totalsByCategory('EXPENSE', 'BDT', monthRange(2026, 12));
     expect(rows.map((r) => [r.name, r.total])).toEqual([
       ['Food', 52000],
       ['Transport', 11000],
       ['Old', 2000],
     ]);
-    expect(typeof rows[0]!.total).toBe('number');
     expect(rows[0]!.isEmoji).toBe(false);
   });
-  it('keeps currencies separate', async () => {
-    const rows = await totalsByCategory('EXPENSE', 'USD', monthRange(2026, 12));
-    expect(rows.map((r) => r.total)).toEqual([999]);
+  it('keeps currencies separate and handles income', () => {
+    expect(q.totalsByCategory('EXPENSE', 'USD', monthRange(2026, 12)).map((r) => r.total)).toEqual([999]);
+    expect(q.totalsByCategory('INCOME', 'BDT', monthRange(2026, 12)).map((r) => r.total)).toEqual([2200000]);
   });
-  it('handles income', async () => {
-    const rows = await totalsByCategory('INCOME', 'BDT', monthRange(2026, 12));
-    expect(rows.map((r) => [r.name, r.total])).toEqual([['Salary', 2200000]]);
+});
+
+describe('periodSummary', () => {
+  it('counts loans in the balance and carries over earlier months', () => {
+    const s = q.periodSummary('BDT', monthRange(2026, 12));
+    expect(s.income).toBe(2200000);
+    expect(s.expense).toBe(47000 + 11000 + 5000 + 2000);
+    expect(s.lent).toBe(6000 + 1000);
+    expect(s.gotBack).toBe(50000 + 1000);
+    // November: +100000 income − 7000 expense − 300000 lent
+    expect(s.carriedOver).toBe(100000 - 7000 - 300000);
+    expect(s.balance).toBe(s.carriedOver + s.income - s.expense - s.lent + s.gotBack);
+  });
+  it('is all zero for an empty month', () => {
+    expect(q.periodSummary('BDT', monthRange(2026, 10))).toEqual({
+      income: 0, expense: 0, lent: 0, gotBack: 0, carriedOver: 0, balance: 0,
+    });
+  });
+});
+
+describe('recentEntries', () => {
+  it('lists newest first with category details', () => {
+    const rows = q.recentEntries('BDT', monthRange(2026, 12));
+    expect(rows.map((r) => r.amount)).toEqual([2200000, 47000, 11000, 2000, 5000]);
+    expect(rows[1]).toMatchObject({ categoryName: 'Food', type: 'EXPENSE', note: 'Lunch' });
+  });
+});
+
+describe('loanBalances', () => {
+  it('nets each person, biggest first, hiding settled people', () => {
+    expect(q.loanBalances('BDT').map((r) => [r.name, r.balance])).toEqual([
+      ['Rony', 250000],
+      ['Nafis', 6000],
+    ]);
+  });
+});
+
+describe('currenciesInUse', () => {
+  it('puts the main currency first', () => {
+    expect(q.currenciesInUse('BDT')).toEqual(['BDT', 'USD']);
+    expect(q.currenciesInUse('EUR')).toEqual(['EUR', 'BDT', 'USD']);
   });
 });
 
 describe('activeCategories', () => {
-  it('hides archived categories and keeps order', async () => {
-    const rows = await activeCategories('EXPENSE');
-    expect(rows.map((r) => r.name)).toEqual(['Food', 'Transport']);
+  it('hides archived categories and keeps order', () => {
+    expect(q.activeCategories('EXPENSE').map((r) => r.name)).toEqual(['Food', 'Transport']);
   });
   it('blocks duplicate active names but allows reusing an archived name', () => {
-    const now = Date.now();
-    expect(() =>
-      raw.exec(`INSERT INTO categories (name, type, icon, color, position, created_at) VALUES ('Food','EXPENSE','x','#000000',9,${now})`),
-    ).toThrow(/UNIQUE/);
-    raw.exec(`INSERT INTO categories (name, type, icon, color, position, created_at) VALUES ('Old','EXPENSE','x','#000000',9,${now})`);
+    const add = (name: string) =>
+      t.raw.exec(`INSERT INTO categories (name, type, icon, color, position, created_at) VALUES ('${name}','EXPENSE','x','#000000',9,1)`);
+    expect(() => add('Food')).toThrow(/UNIQUE/);
+    add('Old');
   });
 });

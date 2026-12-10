@@ -12,11 +12,16 @@ src/
   entry.ts        app start (entry.web.ts: browser version)
   app/            screens (Expo Router: every file is a route)
     _layout.tsx   root: theme, database startup, splash screen
-    index.tsx     Home (Phase 0 placeholder)
+    index.tsx     Home: month switcher, summary, Expenses/Income/Loans, recent entries
+    import.tsx    import a CoinPie backup (preview, then Add or Replace)
+    menu.tsx      menu (most items arrive in later phases)
     lab.tsx       developer lab for the Phase 0 tests (removed before release)
-  components/     shared UI (AppText, Keypad, CategoryIcon, …)
-  db/             schema, connection, live queries, queries, seed data
-  lib/            pure logic with tests: money, currency, dates, keypad, colour
+  components/     shared UI (AppText, Money, Donut, Keypad, CategoryIcon, …)
+    home/         the Home screen's cards
+  db/             schema, connection, live queries, queries, backup import, seed data
+    testing/      runs the real queries on Node's SQLite for the tests
+  lib/            pure logic with tests: money, currency, dates, keypad, colour, CoinPie backups
+    testing/      a made-up sample backup used by the tests
   storage/        settings (MMKV)
   theme/          colours, spacing, text sizes, ThemeProvider
   perf/           startup timing
@@ -26,7 +31,7 @@ drizzle/          generated SQL migrations (don't edit by hand)
 ## Everyday commands
 
 ```bash
-npm test               # unit tests (money, dates, keypad, real SQL queries)
+npm test               # unit tests (money, dates, keypad, real SQL queries, backup import)
 npm run typecheck      # TypeScript
 npx expo lint          # lint
 npm run db:generate    # after changing src/db/schema.ts: creates a new migration

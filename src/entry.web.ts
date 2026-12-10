@@ -6,9 +6,13 @@
 // 2. SQLite runs in a background worker that must finish loading before the
 //    app opens the database synchronously (src/db/client.ts). Opening any
 //    database asynchronously once waits for it.
+// 3. The browser lets only one tab open the database file at a time. A lock
+//    makes a second tab wait with a clear message, then start by itself
+//    when the first tab closes.
 import { openDatabaseAsync } from 'expo-sqlite';
 
 const RELOAD_FLAG = 'daybook-coi-reload';
+const TAB_LOCK = 'daybook-database';
 
 /** What the browser reports; printed to the console (and the Expo terminal). */
 function diagnostics(): string {
@@ -42,17 +46,39 @@ async function ensureCrossOriginIsolated(): Promise<boolean> {
   return false;
 }
 
-function showProblem(message: string) {
+function showProblem(message: string, title = "Web preview can't start") {
   document.body.innerHTML = `
     <div style="font-family: system-ui, sans-serif; padding: 32px; max-width: 520px; color: #141210;">
-      <h2>Web preview can't start</h2>
+      <h2>${title}</h2>
       <p>${message}</p>
     </div>`;
 }
 
+const startApp = () => openDatabaseAsync('warmup.db').then(() => import('expo-router/entry'));
+
+/** Starts the app in this tab, unless another tab already has the database open. */
+function startWhenOnlyTab(): Promise<unknown> {
+  if (!navigator.locks) return startApp();
+  return navigator.locks.request(TAB_LOCK, { ifAvailable: true }, async (lock) => {
+    if (!lock) {
+      showProblem(
+        'Close the other Daybook tab (or window) and this one starts by itself. ' +
+          'The browser lets only one tab use the database at a time.',
+        'Daybook is already open in another tab',
+      );
+      // Wait until the other tab closes, then reload into a clean start.
+      void navigator.locks.request(TAB_LOCK, () => window.location.reload());
+      return;
+    }
+    await startApp();
+    // Keep the lock for as long as this tab is open.
+    return new Promise<never>(() => {});
+  });
+}
+
 ensureCrossOriginIsolated()
   .then((isolated) => {
-    console.log(`[Daybook web preview v3] ${diagnostics()}`);
+    console.log(`[Daybook web preview v4] ${diagnostics()}`);
     if (!isolated || !hasSharedMemory()) {
       showProblem(
         'This browser blocked the local database. Open the preview at <b>http://localhost:8081</b> ' +
@@ -63,9 +89,11 @@ ensureCrossOriginIsolated()
       );
       return;
     }
-    return openDatabaseAsync('warmup.db').then(() => import('expo-router/entry'));
+    void startWhenOnlyTab().catch(onStartError);
   })
-  .catch((e: unknown) => {
-    console.error(e);
-    showProblem(`Something went wrong while starting: ${String(e)}`);
-  });
+  .catch(onStartError);
+
+function onStartError(e: unknown) {
+  console.error(e);
+  showProblem(`Something went wrong while starting: ${String(e)}`);
+}

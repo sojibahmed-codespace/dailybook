@@ -1,8 +1,10 @@
 // Must stay the first import: starts the startup clock (spike S3).
 import { mark } from '@/perf/startup';
 
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { migrate } from 'drizzle-orm/expo-sqlite/migrator';
+import * as Font from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -19,11 +21,18 @@ import migrations from '../../drizzle/migrations';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 mark('root module loaded');
 
-/** Migrations and first-run seeding start as soon as this module loads. */
-const databaseReady: Promise<void> = migrate(db, migrations).then(() => {
-  seedIfEmpty(db);
-  mark('database ready');
-});
+/**
+ * Starts as soon as this module loads: database migrations and first-run
+ * seeding, plus the icon font (icons and currency signs appear on the
+ * first frame instead of popping in).
+ */
+const databaseReady: Promise<void> = Promise.all([
+  migrate(db, migrations).then(() => {
+    seedIfEmpty(db);
+    mark('database ready');
+  }),
+  Font.loadAsync(MaterialCommunityIcons.font).then(() => mark('icon font ready')),
+]).then(() => undefined);
 
 /** Suspends (splash stays visible) until the database is ready. */
 function DatabaseGate({ children }: { children: ReactNode }) {

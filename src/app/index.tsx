@@ -1,37 +1,61 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { BottomSheetBackdrop, type BottomSheetBackdropProps, BottomSheetModal, BottomSheetView } from '@gorhom/bottom-sheet';
 import { router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useCallback } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AddSheetPrototype } from '@/components/AddSheetPrototype';
 import { AppText } from '@/components/AppText';
-import { CategoryIcon } from '@/components/CategoryIcon';
+import { BOTTOM_ACTIONS_HEIGHT, BottomActions } from '@/components/home/BottomActions';
+import { BreakdownCard } from '@/components/home/BreakdownCard';
+import { PeriodSwitcher } from '@/components/home/PeriodSwitcher';
+import { RecentList } from '@/components/home/RecentList';
+import { SummaryCard } from '@/components/home/SummaryCard';
+import { WelcomeCard } from '@/components/home/WelcomeCard';
+import { IconButton } from '@/components/IconButton';
 import { useLiveQuery } from '@/db/live';
-import { totalsByCategory } from '@/db/queries';
-import { fromEpochDay, MONTHS_LONG, monthRange, relativeDayLabel, today } from '@/lib/date';
-import { formatMoney, percentOf } from '@/lib/money';
+import { currenciesInUse, hasAnyData, periodSummary } from '@/db/queries';
+import { getCurrency } from '@/lib/currency';
+import { addMonths, fromEpochDay, MONTHS_LONG, monthRange, today } from '@/lib/date';
 import { markFirstFrame } from '@/perf/startup';
 import { useSetting } from '@/storage/settings';
 import { useTheme } from '@/theme/ThemeProvider';
 
-/**
- * Phase 0 placeholder for Home: proves the pipeline (database → live query →
- * themed UI) works end to end. Phase 1 replaces it with the real design.
- */
 export default function Home() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const [currency] = useSetting('mainCurrency');
-  const day = today();
-  const { month } = fromEpochDay(day);
+  const [mainCurrency] = useSetting('mainCurrency');
 
-  const load = useCallback(() => {
-    const { year, month: m } = fromEpochDay(day);
-    return totalsByCategory('EXPENSE', currency, monthRange(year, m));
-  }, [currency, day]);
-  const rows = useLiveQuery(['entries', 'categories'], load);
-  const total = rows.reduce((s, r) => s + r.total, 0);
+  // Which month is shown.
+  const now = fromEpochDay(today());
+  const [ym, setYm] = useState({ year: now.year, month: now.month });
+  const isCurrent = ym.year === now.year && ym.month === now.month;
+  const range = useMemo(() => monthRange(ym.year, ym.month), [ym.year, ym.month]);
+  const monthName = MONTHS_LONG[ym.month - 1]!;
+  const prevMonthName = MONTHS_LONG[addMonths(ym.year, ym.month, -1).month - 1]!;
+
+  // Which currency is shown (a switcher appears once a second currency has data).
+  const loadCurrencies = useCallback(() => currenciesInUse(mainCurrency), [mainCurrency]);
+  const currencies = useLiveQuery(['entries', 'loan_entries'], loadCurrencies);
+  const [picked, setPicked] = useState<string | null>(null);
+  const currency = picked && currencies.includes(picked) ? picked : mainCurrency;
+
+  const anyData = useLiveQuery(['entries', 'loan_entries'], hasAnyData);
+  const loadSummary = useCallback(() => periodSummary(currency, range), [currency, range]);
+  const summary = useLiveQuery(['entries', 'categories', 'loan_entries'], loadSummary);
+
+  // Add sheet (Phase 2 makes it save; for now it's the preview from the Lab).
+  const sheet = useRef<BottomSheetModal>(null);
+  const [sheetType, setSheetType] = useState<'EXPENSE' | 'INCOME'>('EXPENSE');
+  const openSheet = useCallback((type: 'EXPENSE' | 'INCOME') => {
+    setSheetType(type);
+    sheet.current?.present();
+  }, []);
+  const renderBackdrop = useCallback(
+    (p: BottomSheetBackdropProps) => <BottomSheetBackdrop {...p} appearsOnIndex={0} disappearsOnIndex={-1} />,
+    [],
+  );
 
   const onLayout = useCallback(() => {
     markFirstFrame();
@@ -39,59 +63,82 @@ export default function Home() {
   }, []);
 
   return (
-    <ScrollView
-      style={{ backgroundColor: t.c.bg }}
-      contentContainerStyle={[styles.content, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24 }]}
-      onLayout={onLayout}
-    >
-      <View style={styles.header}>
-        <AppText variant="title">
-          Day<AppText variant="title" color={t.c.primary}>book</AppText>
-        </AppText>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Developer lab"
-          onPress={() => router.push('/lab')}
-          style={[styles.iconBtn, { backgroundColor: t.c.surface }]}
-        >
-          <MaterialCommunityIcons name="flask-outline" size={22} color={t.c.text} />
-        </Pressable>
-      </View>
+    <View style={[styles.root, { backgroundColor: t.c.bg }]} onLayout={onLayout}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: insets.top + 12, paddingBottom: insets.bottom + BOTTOM_ACTIONS_HEIGHT + 16 },
+        ]}
+      >
+        <View style={styles.header}>
+          <AppText variant="title" accessibilityRole="header">
+            Day<AppText variant="title" color={t.c.primary}>book</AppText>
+          </AppText>
+          <IconButton icon="menu" label="Menu" onPress={() => router.push('/menu')} />
+        </View>
 
-      <AppText variant="label" color={t.c.textMuted}>
-        {relativeDayLabel(day, day)} · {MONTHS_LONG[month - 1]} overview
-      </AppText>
-
-      <View style={[styles.card, { backgroundColor: t.c.surface, borderRadius: t.radius.card }]}>
-        <AppText variant="small" color={t.c.textMuted}>
-          Spent in {MONTHS_LONG[month - 1]}
-        </AppText>
-        <AppText variant="amountXL">{formatMoney(total, currency)}</AppText>
-        {rows.length === 0 ? (
-          <AppText color={t.c.textMuted}>No expenses yet. Phase 1 adds the real Home screen and backup import.</AppText>
+        {!anyData ? (
+          <WelcomeCard />
         ) : (
-          rows.map((r) => (
-            <View key={r.categoryId} style={styles.row}>
-              <CategoryIcon icon={r.icon} isEmoji={r.isEmoji} color={r.color} size={40} />
-              <View style={{ flex: 1 }}>
-                <AppText variant="label">{r.name}</AppText>
-                <AppText variant="small" color={t.c.textMuted}>
-                  {percentOf(r.total, total)}%
-                </AppText>
+          <>
+            <PeriodSwitcher
+              year={ym.year}
+              month={ym.month}
+              isCurrent={isCurrent}
+              onPrev={() => setYm((p) => addMonths(p.year, p.month, -1))}
+              onNext={() => setYm((p) => addMonths(p.year, p.month, 1))}
+              onToday={() => setYm({ year: now.year, month: now.month })}
+            />
+
+            {currencies.length > 1 ? (
+              <View style={styles.chips}>
+                {currencies.map((code) => {
+                  const active = code === currency;
+                  return (
+                    <Pressable
+                      key={code}
+                      onPress={() => setPicked(code)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      style={[styles.chip, { borderRadius: t.radius.full, backgroundColor: active ? t.c.ink : t.c.surface }]}
+                    >
+                      <AppText variant="small" color={active ? t.c.onInk : t.c.text}>
+                        {getCurrency(code).symbol} {code}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
               </View>
-              <AppText variant="label">{formatMoney(r.total, currency)}</AppText>
-            </View>
-          ))
+            ) : null}
+
+            <SummaryCard summary={summary} currency={currency} previousMonthName={prevMonthName} />
+            <BreakdownCard currency={currency} range={range} monthName={monthName} />
+            <RecentList currency={currency} range={range} />
+          </>
         )}
-      </View>
-    </ScrollView>
+      </ScrollView>
+
+      <BottomActions onIncome={() => openSheet('INCOME')} onExpense={() => openSheet('EXPENSE')} />
+
+      <BottomSheetModal
+        ref={sheet}
+        enableDynamicSizing
+        backdropComponent={renderBackdrop}
+        backgroundStyle={{ backgroundColor: t.c.bg }}
+        handleIndicatorStyle={{ backgroundColor: t.c.textFaint }}
+      >
+        <BottomSheetView style={{ paddingBottom: insets.bottom + 8 }}>
+          <AddSheetPrototype type={sheetType} preview onDone={() => sheet.current?.dismiss()} />
+        </BottomSheetView>
+      </BottomSheetModal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: { flex: 1 },
   content: { paddingHorizontal: 20, gap: 16 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  iconBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  card: { padding: 20, gap: 12 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  chips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  chip: { paddingHorizontal: 14, height: 36, justifyContent: 'center' },
 });

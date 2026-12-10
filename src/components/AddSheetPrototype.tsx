@@ -10,19 +10,28 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { AppText } from './AppText';
 import { CategoryIcon } from './CategoryIcon';
 import { Keypad } from './Keypad';
+import { CurrencySign } from './Money';
 
 /**
  * Stand-in for the Add expense sheet, used by spike S1 to compare the two
  * bottom sheet libraries with realistic content. Phase 2 grows this into the
  * real sheet.
  */
-export function AddSheetPrototype({ onLayout, onDone }: { onLayout?: (e: LayoutChangeEvent) => void; onDone: () => void }) {
+type Props = {
+  type?: 'EXPENSE' | 'INCOME';
+  /** Shows a note that saving isn't built yet. */
+  preview?: boolean;
+  onLayout?: (e: LayoutChangeEvent) => void;
+  onDone: () => void;
+};
+
+export function AddSheetPrototype({ type = 'EXPENSE', preview, onLayout, onDone }: Props) {
   const t = useTheme();
   const currency = 'BDT';
-  const { symbol, decimals } = getCurrency(currency);
+  const { decimals } = getCurrency(currency);
   const [expr, setExpr] = useState('');
   const [categoryId, setCategoryId] = useState<number | null>(null);
-  const cats = useMemo(() => activeCategories('EXPENSE').slice(0, 8), []);
+  const cats = useMemo(() => activeCategories(type).slice(0, 8), [type]);
 
   const onKey = useCallback((k: KeypadKey) => setExpr((e) => applyKey(e, k, decimals)), [decimals]);
   const value = evaluateAmount(expr, currency);
@@ -30,11 +39,18 @@ export function AddSheetPrototype({ onLayout, onDone }: { onLayout?: (e: LayoutC
 
   return (
     <View style={[styles.root, { backgroundColor: t.c.bg }]} onLayout={onLayout}>
-      <AppText variant="title">Add expense</AppText>
+      <View>
+        <AppText variant="title">{type === 'EXPENSE' ? 'Add expense' : 'Add income'}</AppText>
+        {preview ? (
+          <AppText variant="small" color={t.c.textMuted}>
+            Preview: saving arrives in the next update.
+          </AppText>
+        ) : null}
+      </View>
 
-      <View style={[styles.amount, { borderColor: t.c.primary, borderRadius: t.radius.input, backgroundColor: t.c.surface }]}>
+      <View style={[styles.amount, { borderColor: type === 'EXPENSE' ? t.c.primary : t.c.ink, borderRadius: t.radius.input, backgroundColor: t.c.surface }]}>
         <AppText variant="amountXL" color={expr ? t.c.text : t.c.textFaint} numberOfLines={1} adjustsFontSizeToFit>
-          {symbol}
+          <CurrencySign currency={currency} fontSize={t.type('amountXL').fontSize ?? 32} />
           {expr.replace(/-/g, '−') || '0'}
         </AppText>
         {hasOperator(expr) && value !== null ? (

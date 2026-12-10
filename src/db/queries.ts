@@ -1,9 +1,9 @@
-import { and, asc, between, count, desc, eq, isNull, like, sql } from 'drizzle-orm';
+import { and, asc, between, count, desc, eq, isNull, like, lt, sql } from 'drizzle-orm';
 
 import type { DayRange } from '@/lib/date';
 
 import { db } from './client';
-import { categories, entries } from './schema';
+import { categories, entries, loanEntries, people } from './schema';
 
 const sumAmount = sql<number>`coalesce(sum(${entries.amount}), 0)`.mapWith(Number);
 
@@ -26,6 +26,101 @@ export function totalsByCategory(type: 'EXPENSE' | 'INCOME', currency: string, r
     .all();
 }
 
+const sumLoan = sql<number>`coalesce(sum(${loanEntries.amount}), 0)`.mapWith(Number);
+
+export type Totals = { income: number; expense: number; lent: number; gotBack: number };
+
+/** Income, expenses and loan money for one currency, either in a period or before a day. */
+function totals(currency: string, entryDay: ReturnType<typeof between>, loanDay: ReturnType<typeof between>): Totals {
+  const byType = db
+    .select({ type: categories.type, total: sumAmount })
+    .from(entries)
+    .innerJoin(categories, eq(entries.categoryId, categories.id))
+    .where(and(eq(entries.currency, currency), entryDay))
+    .groupBy(categories.type)
+    .all();
+  const byDir = db
+    .select({ dir: loanEntries.dir, total: sumLoan })
+    .from(loanEntries)
+    .where(and(eq(loanEntries.currency, currency), loanDay))
+    .groupBy(loanEntries.dir)
+    .all();
+  return {
+    income: byType.find((r) => r.type === 'INCOME')?.total ?? 0,
+    expense: byType.find((r) => r.type === 'EXPENSE')?.total ?? 0,
+    lent: byDir.find((r) => r.dir === 'GAVE')?.total ?? 0,
+    gotBack: byDir.find((r) => r.dir === 'GOT')?.total ?? 0,
+  };
+}
+
+/**
+ * Loans count in the balance (decided 10 Dec 2026): money you lend leaves your
+ * pocket, money paid back (or borrowed) comes in. Loans are never expenses.
+ */
+export const netOf = (t: Totals) => t.income - t.expense - t.lent + t.gotBack;
+
+export type PeriodSummary = Totals & { carriedOver: number; balance: number };
+
+export function periodSummary(currency: string, range: DayRange): PeriodSummary {
+  const inPeriod = totals(
+    currency,
+    between(entries.epochDay, range.start, range.end),
+    between(loanEntries.epochDay, range.start, range.end),
+  );
+  const before = totals(
+    currency,
+    lt(entries.epochDay, range.start) as ReturnType<typeof between>,
+    lt(loanEntries.epochDay, range.start) as ReturnType<typeof between>,
+  );
+  const carriedOver = netOf(before);
+  return { ...inPeriod, carriedOver, balance: carriedOver + netOf(inPeriod) };
+}
+
+/** Recent entries in a period, newest first, with their category. */
+export function recentEntries(currency: string, range: DayRange, limit = 60) {
+  return db
+    .select({
+      id: entries.id,
+      amount: entries.amount,
+      epochDay: entries.epochDay,
+      note: entries.note,
+      categoryName: categories.name,
+      type: categories.type,
+      icon: categories.icon,
+      isEmoji: categories.isEmoji,
+      color: categories.color,
+    })
+    .from(entries)
+    .innerJoin(categories, eq(entries.categoryId, categories.id))
+    .where(and(eq(entries.currency, currency), between(entries.epochDay, range.start, range.end)))
+    .orderBy(desc(entries.epochDay), desc(entries.createdAt))
+    .limit(limit)
+    .all();
+}
+
+/** Each person's balance (all time). Positive: they owe you. Negative: you owe them. Settled people are left out. */
+export function loanBalances(currency: string) {
+  const balance = sql<number>`coalesce(sum(case when ${loanEntries.dir} = 'GAVE' then ${loanEntries.amount} else -${loanEntries.amount} end), 0)`.mapWith(Number);
+  return db
+    .select({ personId: people.id, name: people.name, balance })
+    .from(loanEntries)
+    .innerJoin(people, eq(loanEntries.personId, people.id))
+    .where(eq(loanEntries.currency, currency))
+    .groupBy(people.id)
+    .having(sql`${balance} <> 0`)
+    .orderBy(desc(sql`abs(${balance})`))
+    .all();
+}
+
+/** Currencies that have any data, main currency first. */
+export function currenciesInUse(main: string): string[] {
+  const rows = db.all<{ currency: string }>(
+    sql`SELECT currency FROM ${entries} UNION SELECT currency FROM ${loanEntries}`,
+  );
+  const list = rows.map((r) => r.currency).filter((c) => c !== main);
+  return [main, ...list.sort()];
+}
+
 export function activeCategories(type: 'EXPENSE' | 'INCOME') {
   return db
     .select()
@@ -33,6 +128,14 @@ export function activeCategories(type: 'EXPENSE' | 'INCOME') {
     .where(and(eq(categories.type, type), isNull(categories.archivedAt)))
     .orderBy(asc(categories.position))
     .all();
+}
+
+/** True once there is any entry or loan, in any currency. */
+export function hasAnyData(): boolean {
+  return (
+    (db.select({ n: count() }).from(entries).get()?.n ?? 0) > 0 ||
+    (db.select({ n: count() }).from(loanEntries).get()?.n ?? 0) > 0
+  );
 }
 
 export function entryCount(): number {

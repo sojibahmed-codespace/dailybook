@@ -54,6 +54,15 @@ Developer: MERN background, a little React Native.
 - **S1 and S3:** set up in the Lab screen; need numbers from the Vivo Y11 release build.
 - **Tests:** 34 unit tests (money, dates, keypad, colours, and the real SQL queries run against SQLite in Node). The SQL test already caught one bug (sorting by a column name Drizzle doesn't create).
 
+### Phase 1 results
+
+- Import: pick the backup, see counts, date range and totals, choose "Add to my data" or "Replace my data", then import in one transaction (all or nothing). Importing the same file twice with Add adds nothing.
+- Your real backup checked against the screen: November income ৳22,885, expenses ৳18,385, ৳3,000 lent, balance ৳1,500. December income ৳22,000, expenses ৳4,600, ৳60 lent, ৳500 paid back, ৳1,500 carried over, balance ৳19,340. Rony shows as one person owing ৳2,500, Nafis ৳60.
+- Home: month switcher (tap the month to come back), Income/Expense/Balance card with carry-over and loans, donut with top 5 categories, loans per person, recent entries by day, currency chips once a second currency has data.
+- ৳ is drawn from the icon font everywhere, so it looks the same on every phone.
+- The + Income / − Expenses buttons open the Phase 0 sheet as a preview; saving comes in Phase 2.
+- **Tests:** 51 unit tests, including the importer (Replace, Add, Add twice, rollback on error) run against real SQLite.
+
 ### Spikes (small experiments in week 1 before committing)
 
 - **S1 — Bottom sheet.** Compare the native `@expo/ui` `ModalBottomSheet` (via its gorhom-compatible wrapper) against `@gorhom/bottom-sheet`. Pass condition: opens in under 150 ms, the keypad/keyboard doesn't push or cover the Save button, and swipe-to-close feels native. Pick the winner.

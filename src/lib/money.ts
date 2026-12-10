@@ -6,15 +6,12 @@ function groupThousands(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/**
- * Format minor units for display: 2200000 BDT -> "৳22,000", 50 BDT -> "৳0.50".
- * Whole amounts hide ".00" (as in the reference design).
- */
-export function formatMoney(
-  minor: number,
-  currencyCode: string,
-  opts: { sign?: 'auto' | 'always'; showDecimals?: 'auto' | 'always' } = {},
-): string {
+export type FormatOptions = { sign?: 'auto' | 'always'; showDecimals?: 'auto' | 'always' };
+
+/** Pieces of a formatted amount, so the UI can draw the currency symbol separately. */
+export type MoneyParts = { sign: '' | '+' | '\u2212'; symbol: string; number: string };
+
+export function formatMoneyParts(minor: number, currencyCode: string, opts: FormatOptions = {}): MoneyParts {
   if (!Number.isSafeInteger(minor)) throw new RangeError(`Not a whole minor-unit amount: ${minor}`);
   const { symbol, decimals } = getCurrency(currencyCode);
   const abs = Math.abs(minor);
@@ -22,13 +19,21 @@ export function formatMoney(
   const whole = Math.floor(abs / factor);
   const frac = abs % factor;
 
-  let text = symbol + groupThousands(String(whole));
+  let number = groupThousands(String(whole));
   if (decimals > 0 && (frac !== 0 || opts.showDecimals === 'always')) {
-    text += '.' + String(frac).padStart(decimals, '0');
+    number += '.' + String(frac).padStart(decimals, '0');
   }
-  if (minor < 0) return MINUS + text;
-  if (opts.sign === 'always' && minor > 0) return '+' + text;
-  return text;
+  const sign = minor < 0 ? MINUS : opts.sign === 'always' && minor > 0 ? '+' : '';
+  return { sign, symbol, number };
+}
+
+/**
+ * Format minor units for display: 2200000 BDT -> "৳22,000", 50 BDT -> "৳0.50".
+ * Whole amounts hide ".00" (as in the reference design).
+ */
+export function formatMoney(minor: number, currencyCode: string, opts: FormatOptions = {}): string {
+  const { sign, symbol, number } = formatMoneyParts(minor, currencyCode, opts);
+  return sign + symbol + number;
 }
 
 /**
