@@ -19,12 +19,15 @@ src/
     category-edit.tsx  new / edit category: name, colour, icon or emoji, archive or delete
     stats.tsx          Statistics: week / month / year / custom, totals, bars, by category
     category/[id].tsx  one category's entries, total and bars for a period
+    loans/index.tsx    Lend & Borrow: what you'll get / give, open and settled people
+    loans/[id].tsx     one person: balance, settle up, part payment, history
+    loan-edit.tsx      add / edit a loan record (I gave / I got, person, amount, date, note)
     lab.tsx       developer lab for the Phase 0 tests (removed before release)
   components/     shared UI (AppText, Money, Donut, CategoryIcon, Snackbar, …)
     entry/        the Add / Edit sheet
     home/         the Home screen's cards
     stats/        bar chart, period picker, trend card (Statistics and category detail)
-  db/             schema, connection, live queries, queries, entries, categories, backup import, seed data
+  db/             schema, connection, live queries, queries, entries, categories, loans, backup import, seed data
     testing/      runs the real queries on Node's SQLite for the tests
   lib/            pure logic with tests: money, currency, dates, keypad, colour, category icons, periods, CoinPie backups
     testing/      a made-up sample backup used by the tests

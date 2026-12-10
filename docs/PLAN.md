@@ -99,6 +99,15 @@ Developer: MERN background, a little React Native.
 - Tests: 115 (period maths, bars adding up to the total, and Statistics sums equal to Home's).
 - Not yet: tapping an entry in category detail to edit it (it lives in the Home sheet for now).
 
+### Phase 5 results
+
+- **Lend & Borrow** (Menu, or Home → Loans → a person / "See everyone"): what everyone owes you and what you owe, then **Open** people (latest first) and **Settled** people. With the CoinPie backup, **Rony is one person who owes you ৳2,500** (the two Ronys were merged at import) and Nafis owes ৳60.
+- **Two buttons for everything: I gave / I got.** "I gave" is money that left you (you lent, or paid back); "I got" is money that came to you (you borrowed, or were paid back). Daybook names each record from the balance ("You lent Rony", "Rony paid you back", "You borrowed from…", "You paid … back"), so you never have to pick the right word.
+- **Person screen:** the balance per currency, **Settle up** (one tap records the full amount today, with Undo), **Part payment** (form with the direction already chosen and a "Full amount" chip), and the history with the balance after each record. Tap a record to edit or delete it. The pencil renames a person, adds a phone number (tap it to call), or deletes the person with their records (with Undo).
+- **Form:** amount on the phone keyboard, person picked from chips or typed (Enter picks an existing name or adds a new person; names can't repeat, ignoring case), date, note, and a line saying what the balance will be after saving.
+- Loans still count in Home's balance and never in expenses (tested).
+- Tests: 127 (balances per person and currency, history words and running balance, settle up, undo of delete, the merged Rony).
+
 ### Spikes (small experiments in week 1 before committing)
 
 - **S1 — Bottom sheet.** Compare the native `@expo/ui` `ModalBottomSheet` (via its gorhom-compatible wrapper) against `@gorhom/bottom-sheet`. Pass condition: opens in under 150 ms, the keypad/keyboard doesn't push or cover the Save button, and swipe-to-close feels native. Pick the winner.

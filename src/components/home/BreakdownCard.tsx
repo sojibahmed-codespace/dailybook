@@ -1,6 +1,7 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { memo, useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { CategoryBreakdown } from '@/components/CategoryBreakdown';
@@ -8,6 +9,7 @@ import { Money } from '@/components/Money';
 import { useLiveQuery } from '@/db/live';
 import { loanBalances } from '@/db/queries';
 import type { DayRange } from '@/lib/date';
+import { formatMoney } from '@/lib/money';
 import { periodToParams } from '@/lib/period';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -76,7 +78,14 @@ function LoansPanel({ currency }: { currency: string }) {
           const owesYou = r.balance > 0;
           const color = owesYou ? t.c.income : t.c.expense;
           return (
-            <View key={r.personId} style={styles.row}>
+            <Pressable
+              key={r.personId}
+              onPress={() => router.push({ pathname: '/loans/[id]', params: { id: String(r.personId) } })}
+              accessibilityRole="button"
+              accessibilityLabel={`${r.name}, ${owesYou ? 'owes you' : 'you owe'} ${formatMoney(Math.abs(r.balance), currency)}`}
+              android_ripple={{ color: t.c.border }}
+              style={styles.row}
+            >
               <View style={[styles.avatar, { backgroundColor: color }]}>
                 <AppText variant="heading" color="#FFFFFF">
                   {r.name.trim().charAt(0).toUpperCase() || '?'}
@@ -91,10 +100,21 @@ function LoansPanel({ currency }: { currency: string }) {
                 </AppText>
               </View>
               <Money minor={Math.abs(r.balance)} currency={currency} variant="label" color={color} style={styles.bold} />
-            </View>
+              <MaterialCommunityIcons name="chevron-right" size={20} color={t.c.textFaint} />
+            </Pressable>
           );
         })
       )}
+      <Pressable
+        onPress={() => router.push('/loans')}
+        accessibilityRole="button"
+        style={[styles.seeAll, { borderColor: t.c.border, borderRadius: t.radius.pill }]}
+      >
+        <AppText variant="label" style={styles.bold}>
+          {rows.length === 0 ? 'Lend & Borrow' : 'See everyone'}
+        </AppText>
+        <MaterialCommunityIcons name="chevron-right" size={20} color={t.c.text} />
+      </Pressable>
     </View>
   );
 }
@@ -106,5 +126,6 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   bold: { fontWeight: '700' },
   loanTotals: { flexDirection: 'row', gap: 12 },
+  seeAll: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: 48, borderWidth: 1.5 },
   avatar: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
 });
