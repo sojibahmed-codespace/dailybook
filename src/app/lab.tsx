@@ -1,19 +1,8 @@
-import {
-  BottomSheetBackdrop,
-  type BottomSheetBackdropProps,
-  BottomSheetModal as JsSheetModal,
-  BottomSheetView as JsSheetView,
-} from '@gorhom/bottom-sheet';
-import {
-  BottomSheetModal as NativeSheetModal,
-  BottomSheetView as NativeSheetView,
-} from '@expo/ui/community/bottom-sheet';
 import { router } from 'expo-router';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AddSheetPrototype } from '@/components/AddSheetPrototype';
 import { AppText } from '@/components/AppText';
 import { useLiveQuery } from '@/db/live';
 import { deleteTestEntries, entryCount, insertTestEntries, totalsByCategory } from '@/db/queries';
@@ -25,6 +14,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 /**
  * Developer lab for Phase 0 spikes. Run it on the Vivo Y11 with a release
  * build and note the numbers in PLAN.md. Removed before release.
+ * (S1, the bottom sheet comparison, is decided: we use @gorhom/bottom-sheet,
+ * and @expo/ui was removed to keep the app small.)
  */
 export default function Lab() {
   const t = useTheme();
@@ -41,7 +32,6 @@ export default function Lab() {
       </View>
       <StartupSection />
       <DatabaseSection />
-      <SheetSection />
       <ThemeSection />
     </ScrollView>
   );
@@ -122,76 +112,6 @@ function DatabaseSection() {
           {l}
         </AppText>
       ))}
-    </Card>
-  );
-}
-
-/* ---------------------------------------------------------------- S1 */
-
-type SheetKind = 'native' | 'js';
-
-function SheetSection() {
-  const t = useTheme();
-  const nativeRef = useRef<NativeSheetModal>(null);
-  const jsRef = useRef<JsSheetModal>(null);
-  const pressedAt = useRef<number | null>(null);
-  const openKind = useRef<SheetKind | null>(null);
-  const [results, setResults] = useState<Record<SheetKind, number[]>>({ native: [], js: [] });
-
-  const open = (kind: SheetKind) => {
-    pressedAt.current = performance.now();
-    openKind.current = kind;
-    (kind === 'native' ? nativeRef : jsRef).current?.present();
-  };
-
-  const onContentLayout = useCallback(() => {
-    const started = pressedAt.current;
-    const kind = openKind.current;
-    if (started === null || kind === null) return;
-    pressedAt.current = null;
-    requestAnimationFrame(() => {
-      const ms = performance.now() - started;
-      setResults((r) => ({ ...r, [kind]: [ms, ...r[kind]].slice(0, 5) }));
-    });
-  }, []);
-
-  const renderBackdrop = useCallback(
-    (p: BottomSheetBackdropProps) => <BottomSheetBackdrop {...p} appearsOnIndex={0} disappearsOnIndex={-1} />,
-    [],
-  );
-
-  const fmt = (xs: number[]) => (xs.length ? xs.map((x) => x.toFixed(0)).join(', ') + ' ms' : '—');
-
-  return (
-    <Card title="S1 · Bottom sheet">
-      <AppText variant="small" color={t.c.textMuted}>
-        Open each sheet 5 times. Check: opens fast, Save button never hidden, swipe down feels natural, keypad taps
-        respond instantly. Times are tap → content drawn.
-      </AppText>
-      <View style={styles.buttons}>
-        <Button label="Native sheet (Expo UI)" onPress={() => open('native')} />
-        <Button label="JS sheet (gorhom)" onPress={() => open('js')} />
-      </View>
-      <Row label="Native" value={fmt(results.native)} />
-      <Row label="JS" value={fmt(results.js)} />
-
-      <NativeSheetModal ref={nativeRef} enableDynamicSizing backgroundStyle={{ backgroundColor: t.c.bg }}>
-        <NativeSheetView>
-          <AddSheetPrototype onLayout={onContentLayout} onDone={() => nativeRef.current?.dismiss()} />
-        </NativeSheetView>
-      </NativeSheetModal>
-
-      <JsSheetModal
-        ref={jsRef}
-        enableDynamicSizing
-        backdropComponent={renderBackdrop}
-        backgroundStyle={{ backgroundColor: t.c.bg }}
-        handleIndicatorStyle={{ backgroundColor: t.c.textFaint }}
-      >
-        <JsSheetView style={{ paddingBottom: 16 }}>
-          <AddSheetPrototype onLayout={onContentLayout} onDone={() => jsRef.current?.dismiss()} />
-        </JsSheetView>
-      </JsSheetModal>
     </Card>
   );
 }

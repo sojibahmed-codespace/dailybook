@@ -2,7 +2,7 @@ import { BottomSheetBackdrop, type BottomSheetBackdropProps, BottomSheetModal, B
 import { router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -132,9 +132,15 @@ export default function Home() {
         backdropComponent={renderBackdrop}
         backgroundStyle={{ backgroundColor: t.c.bg }}
         handleIndicatorStyle={{ backgroundColor: t.c.textFaint }}
+        // The sheet rides above the phone keyboard, but never under the status bar.
+        topInset={insets.top}
+        keyboardBehavior="interactive"
         keyboardBlurBehavior="restore"
         android_keyboardInputMode="adjustResize"
-        onDismiss={() => setRequest(null)}
+        onDismiss={() => {
+          Keyboard.dismiss();
+          setRequest(null);
+        }}
       >
         <BottomSheetView style={{ paddingBottom: insets.bottom + 12 }}>
           {request ? <EntrySheet key={request.opened} request={request.value} onClose={closeSheet} /> : null}

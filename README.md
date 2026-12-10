@@ -16,7 +16,7 @@ src/
     import.tsx    import a CoinPie backup (preview, then Add or Replace)
     menu.tsx      menu (most items arrive in later phases)
     lab.tsx       developer lab for the Phase 0 tests (removed before release)
-  components/     shared UI (AppText, Money, Donut, Keypad, CategoryIcon, Snackbar, …)
+  components/     shared UI (AppText, Money, Donut, CategoryIcon, Snackbar, …)
     entry/        the Add / Edit sheet and its calendar
     home/         the Home screen's cards
   db/             schema, connection, live queries, queries, backup import, seed data
@@ -56,7 +56,7 @@ close to the Vivo Y11). Saved code changes appear instantly.
 
 ## Running it on your phone
 
-This app uses native modules (MMKV, Expo UI), so the **Expo Go app won't
+This app uses native modules (MMKV, SQLite), so the **Expo Go app won't
 work**. You need your own build. Two ways:
 
 ### Option A: cloud build with EAS (no Android Studio needed)
@@ -100,5 +100,4 @@ Open the flask button on Home → **Lab**, using a **release** build.
 |---|---|---|
 | S3 Startup | Force-stop the app, open it, open Lab. Also run `adb shell am start -W -n app.daybook/.MainActivity` (TotalTime). Repeat 3×. | "JS start → Home drawn", TotalTime |
 | S2 Database | Tap **+5,000 test rows**, then **Time month query**, then **Delete test rows**. | Insert time, "Write → screen updated", query avg |
-| S1 Bottom sheet | Open each sheet 5×; type an amount, pick a category, swipe it closed. | Open times; which feels better; any layout problems |
 | Theme | Try dark mode and 1.3× text. | Anything cut off or hard to read |

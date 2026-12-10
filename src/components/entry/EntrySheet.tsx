@@ -1,15 +1,19 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { BottomSheetTextInput } from '@gorhom/bottom-sheet';
 import * as Haptics from 'expo-haptics';
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { memo, useMemo, useRef, useState } from 'react';
+import {
+  Keyboard,
+  Pressable,
+  type ScrollViewInstance,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
-import type { ScrollViewInstance } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { IconButton } from '@/components/IconButton';
-import { Keypad } from '@/components/Keypad';
 import { CurrencySign } from '@/components/Money';
 import { showSnackbar } from '@/components/Snackbar';
 import { addEntry, deleteEntry, getEntry, lastUsedCategoryId, restoreEntry, revertEntry, updateEntry } from '@/db/entries';
@@ -17,11 +21,12 @@ import { activeCategories, getCategory } from '@/db/queries';
 import type { Category, Entry } from '@/db/schema';
 import { getCurrency } from '@/lib/currency';
 import { formatDay, relativeDayLabel, today } from '@/lib/date';
-import { applyKey, hasOperator, type KeypadKey } from '@/lib/keypad';
+import { hasOperator, MAX_EXPRESSION_LENGTH, normalizeAmountText } from '@/lib/keypad';
 import { evaluateAmount, formatMoney, minorToExpression } from '@/lib/money';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { DayPicker } from './DayPicker';
+import { SheetTextInput } from './SheetTextInput';
 
 type EntryType = 'EXPENSE' | 'INCOME';
 
@@ -29,11 +34,8 @@ export type EntrySheetRequest = { mode: 'add'; type: EntryType; currency: string
 
 type Props = { request: EntrySheetRequest; onClose: () => void };
 
-type Panel = 'keypad' | 'date' | 'note';
-
 const NOTE_MAX = 200;
-/** Keypad height (4 rows of 52 + 3 gaps of 8); the calendar and note fill the same space. */
-const PANEL_HEIGHT = 232;
+const CALENDAR_HEIGHT = 232;
 
 /** Everything the form starts with, worked out once when the sheet opens. */
 function initialState(request: EntrySheetRequest) {
@@ -66,9 +68,9 @@ function initialState(request: EntrySheetRequest) {
 }
 
 /**
- * The Add / Edit entry sheet: amount keypad, category, date, note.
- * The last-used category is preselected, so a typical add is: open, type the
- * amount, Save.
+ * The Add / Edit entry sheet: amount (phone number keyboard), category, date,
+ * note. The last-used category is preselected and the keyboard's ✓ key saves,
+ * so a typical add is: open, type the amount, ✓.
  */
 export const EntrySheet = memo(function EntrySheet({ request, onClose }: Props) {
   const [init] = useState(() => initialState(request));
@@ -101,7 +103,9 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
   const [categoryId, setCategoryId] = useState<number | null>(init.categoryId);
   const [day, setDay] = useState(init.day);
   const [note, setNote] = useState(init.note);
-  const [panel, setPanel] = useState<Panel>('keypad');
+  const [showCalendar, setShowCalendar] = useState(false);
+  // Only focus() is used. (The sheet input's ref type differs between Android and web.)
+  const amountInput = useRef<{ focus: () => void } | null>(null);
 
   const cats = useMemo(() => {
     const list: Category[] = activeCategories(type);
@@ -113,16 +117,20 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
     return list;
   }, [type, original]);
 
-  const onKey = useCallback((k: KeypadKey) => setExpr((e) => applyKey(e, k, decimals)), [decimals]);
   const value = evaluateAmount(expr, currency);
-  const amountOk = value !== null && value > 0;
-  const canSave = amountOk && categoryId !== null;
+  const canSave = value !== null && value > 0 && categoryId !== null;
   const accent = type === 'EXPENSE' ? t.c.primary : t.c.income;
+  const amountSize = t.type('amountXL').fontSize ?? 32;
 
   function switchType(next: EntryType) {
     if (next === type) return;
     setType(next);
     setCategoryId(lastUsedCategoryId(next) ?? activeCategories(next)[0]?.id ?? null);
+  }
+
+  function close() {
+    Keyboard.dismiss();
+    onClose();
   }
 
   function save() {
@@ -142,14 +150,19 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
       });
     }
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    onClose();
+    close();
   }
 
   function remove() {
     if (!original) return;
     const removed = deleteEntry(original.id);
     if (removed) showSnackbar('Entry deleted', { label: 'Undo', onPress: () => restoreEntry(removed) });
-    onClose();
+    close();
+  }
+
+  function toggleCalendar() {
+    if (!showCalendar) Keyboard.dismiss();
+    setShowCalendar((v) => !v);
   }
 
   return (
@@ -160,14 +173,34 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
       </View>
 
       <Pressable
-        onPress={() => setPanel('keypad')}
-        accessibilityLabel={`Amount ${value !== null ? formatMoney(value, currency) : 'empty'}`}
+        onPress={() => amountInput.current?.focus()}
         style={[styles.amount, { borderColor: accent, borderRadius: t.radius.input, backgroundColor: t.c.surface }]}
       >
-        <AppText variant="amountXL" color={expr ? t.c.text : t.c.textFaint} numberOfLines={1} adjustsFontSizeToFit>
-          <CurrencySign currency={currency} fontSize={t.type('amountXL').fontSize ?? 32} />
-          {expr.replace(/-/g, '−') || '0'}
-        </AppText>
+        <View style={styles.amountRow}>
+          <AppText variant="amountXL" color={expr ? t.c.text : t.c.textFaint}>
+            <CurrencySign currency={currency} fontSize={amountSize} />
+          </AppText>
+          <SheetTextInput
+            ref={amountInput as never}
+            value={expr}
+            onChangeText={(text) => setExpr(normalizeAmountText(text, decimals))}
+            onFocus={() => setShowCalendar(false)}
+            // New entries start typing straight away; edits open with the keyboard closed.
+            autoFocus={!original}
+            keyboardType="decimal-pad"
+            inputMode="decimal"
+            returnKeyType="done"
+            submitBehavior="submit"
+            onSubmitEditing={save}
+            placeholder="0"
+            placeholderTextColor={t.c.textFaint}
+            selectionColor={accent}
+            cursorColor={accent}
+            accessibilityLabel="Amount"
+            maxLength={MAX_EXPRESSION_LENGTH}
+            style={[styles.amountInput, t.type('amountXL'), { color: t.c.text }]}
+          />
+        </View>
         {hasOperator(expr) && value !== null ? (
           <AppText variant="small" color={value > 0 ? t.c.textMuted : t.c.expense}>
             = {formatMoney(value, currency)}
@@ -179,53 +212,35 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
       <CategoryStrip categories={cats} selectedId={categoryId} onSelect={setCategoryId} />
 
       <View style={styles.chips}>
-        <Chip
-          icon="calendar-blank-outline"
-          label={relativeDayLabel(day)}
-          active={panel === 'date'}
-          onPress={() => setPanel((p) => (p === 'date' ? 'keypad' : 'date'))}
-        />
-        <Chip
-          icon="note-text-outline"
-          label={note.trim() || 'Add note'}
-          active={panel === 'note'}
-          muted={!note.trim()}
-          grow
-          onPress={() => setPanel((p) => (p === 'note' ? 'keypad' : 'note'))}
-        />
+        <Chip icon="calendar-blank-outline" label={relativeDayLabel(day)} active={showCalendar} onPress={toggleCalendar} />
+        <View style={[styles.noteChip, { borderRadius: t.radius.full, backgroundColor: t.c.surface }]}>
+          <MaterialCommunityIcons name="note-text-outline" size={18} color={t.c.textMuted} />
+          <SheetTextInput
+            value={note}
+            onChangeText={setNote}
+            onFocus={() => setShowCalendar(false)}
+            placeholder="Add note"
+            placeholderTextColor={t.c.textMuted}
+            maxLength={NOTE_MAX}
+            returnKeyType="done"
+            accessibilityLabel="Note"
+            selectionColor={accent}
+            cursorColor={accent}
+            style={[styles.noteInput, t.type('label'), { color: t.c.text }]}
+          />
+        </View>
       </View>
 
-      <View style={styles.panel}>
-        {panel === 'keypad' ? <Keypad onKey={onKey} /> : null}
-        {panel === 'date' ? (
-          <DayPicker
-            height={PANEL_HEIGHT}
-            value={day}
-            onChange={(d) => {
-              setDay(d);
-              setPanel('keypad');
-            }}
-          />
-        ) : null}
-        {panel === 'note' ? (
-          <View style={styles.noteBox}>
-            <BottomSheetTextInput
-              value={note}
-              onChangeText={setNote}
-              autoFocus
-              placeholder="What was it for?"
-              placeholderTextColor={t.c.textFaint}
-              maxLength={NOTE_MAX}
-              returnKeyType="done"
-              onSubmitEditing={() => setPanel('keypad')}
-              style={[styles.noteInput, t.type('body'), { color: t.c.text, backgroundColor: t.c.surface, borderRadius: t.radius.tile }]}
-            />
-            <AppText variant="small" color={t.c.textFaint} style={styles.right}>
-              {note.length}/{NOTE_MAX}
-            </AppText>
-          </View>
-        ) : null}
-      </View>
+      {showCalendar ? (
+        <DayPicker
+          height={CALENDAR_HEIGHT}
+          value={day}
+          onChange={(d) => {
+            setDay(d);
+            setShowCalendar(false);
+          }}
+        />
+      ) : null}
 
       <Pressable
         disabled={!canSave}
@@ -397,10 +412,11 @@ const styles = StyleSheet.create({
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38 },
   grow: { flex: 1 },
   shrink: { flexShrink: 1 },
-  panel: { height: PANEL_HEIGHT },
-  noteBox: { gap: 4 },
-  noteInput: { paddingHorizontal: 14, height: 52 },
-  right: { textAlign: 'right' },
+  amountRow: { flexDirection: 'row', alignItems: 'center' },
+  // minWidth 0 lets the inputs shrink to their row (a browser input is ~20 characters wide by default).
+  amountInput: { flex: 1, minWidth: 0, padding: 0, marginLeft: 2, minHeight: 44, outlineWidth: 0 },
+  noteChip: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 14, paddingRight: 8, height: 38 },
+  noteInput: { flex: 1, minWidth: 0, padding: 0, height: 38, outlineWidth: 0 },
   save: { height: 54, alignItems: 'center', justifyContent: 'center' },
   missing: { paddingVertical: 16 },
 });

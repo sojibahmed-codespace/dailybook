@@ -35,7 +35,7 @@ Developer: MERN background, a little React Native.
 | UI state | **Zustand** | Only for small things like the selected period or sheet open/closed. Data comes from SQLite, not a global store. |
 | Lists | **FlashList v2** | Needs the New Architecture, which we have. Pure JS. Legend List is the backup option. |
 | Animation | **Reanimated** | Runs animations on the UI thread so they don't stutter. |
-| Native components | **@expo/ui** (Jetpack Compose) | Stable since SDK 56. Gives real Material 3 bottom sheet, switches, segmented buttons and dynamic colours. See spike S1. |
+| Native components | ~~@expo/ui (Jetpack Compose)~~ **removed** | Tried in spike S1; we use @gorhom/bottom-sheet instead. Removed because it adds Jetpack Compose and Material libraries (several MB) for one screen we didn't use. |
 | Chart | **react-native-svg**, hand-drawn donut | No chart library. Only 2 kinds of chart (donut, bars). |
 | Icons | `@expo/vector-icons` (MaterialCommunityIcons) | Only the icons we use end up in the build. |
 | Font | System Roboto, with tabular (equal-width) numerals for amounts | No custom font to load, so it doesn't slow startup. Numbers stay lined up. |
@@ -51,7 +51,7 @@ Developer: MERN background, a little React Native.
 - **Android 9 is supported:** React Native 0.88 needs Android 7+ (minSdk 24).
 - **JS bundle:** 4.8 MB of Hermes bytecode (before any real screens). Only one icon font is included.
 - **S2 decided — our own live-query hook** (`src/db/live.ts`). Reading Drizzle's `useLiveQuery` source showed it (a) only watches the main table, so joins with categories don't refresh, (b) re-runs once per changed row, and (c) is asynchronous, so the first frame is always empty. Ours runs synchronously on first render, lists its tables, and batches change events. Speed on the Y11 is still to be measured in the Lab.
-- **S1 and S3:** set up in the Lab screen; need numbers from the Vivo Y11 release build.
+- **S1 decided: @gorhom/bottom-sheet** (works well on the Y11; @expo/ui removed to save size). **S3** still needs numbers from a release build.
 - **Tests:** 34 unit tests (money, dates, keypad, colours, and the real SQL queries run against SQLite in Node). The SQL test already caught one bug (sorting by a column name Drizzle doesn't create).
 
 ### Phase 1 results
@@ -65,8 +65,9 @@ Developer: MERN background, a little React Native.
 
 ### Phase 2 results
 
-- Add sheet: Expense / Income switch, our keypad (with + and − for sums), categories in two rows that scroll sideways, the last-used category already picked. A normal add is 3 taps: open, amount, Save.
-- Date chip opens a calendar in place of the keypad (weeks start Saturday, today circled); note chip opens a text field.
+- Add sheet: Expense / Income switch, amount typed on the **phone's number keyboard** (your choice after testing on the Y11; it replaced our own keypad), categories in two rows that scroll sideways, the last-used category already picked. A normal add: open, type the amount, press ✓ on the keyboard.
+- Commas count as a decimal point; `+` and `−` sums still work if the keyboard has those keys.
+- Date chip opens a calendar (weeks start Saturday, today circled); the note is typed right in its chip.
 - Every save, edit and delete shows an Undo bar for 5 seconds.
 - Recent list: tap a row to edit it; swipe left to delete it. TalkBack users get a "Delete" action on each row.
 - Edit sheet has a delete button; if the entry was deleted meanwhile it says so instead of showing an empty form.
@@ -102,7 +103,7 @@ Developer: MERN background, a little React Native.
 - Each screen subscribes to **one or two queries**, and we pass simple values down to child components.
 - Wrap list rows and the donut in `React.memo`. The donut redraws only when its slices change.
 - FlashList for any list that can grow (transactions, loans). Use plain views for short fixed lists like the top 5 categories.
-- **Use our own number keypad inside the Add sheet instead of the system keyboard.** It opens instantly (the system keyboard is slow to appear and shifts the layout), looks the same on every phone, and lets us add `+` / `−` for quick sums like `120+40`.
+- ~~Use our own number keypad inside the Add sheet.~~ Changed after testing on the Y11: the amount now uses the phone's own number keyboard, which you preferred.
 - Animate only `transform` and `opacity`, on the UI thread with Reanimated.
 
 ### 3.4 Size
@@ -157,7 +158,7 @@ Developer: MERN background, a little React Native.
 ### Improve (found in the screenshots and backup data)
 | Problem in the reference | Our fix |
 |---|---|
-| Amount uses the system keyboard | Our own keypad with `+ −` and ⌫, so it opens instantly |
+| Amount uses the system keyboard | Kept the phone keyboard (your choice), but it opens straight away and its ✓ key saves |
 | Category has to be picked every time | Pre-select the **last-used** category; show the most-used 8 first |
 | No way to fix a mistake quickly | After saving, show "Saved ৳120 Food · **Undo**" for 4 s |
 | No list of individual transactions on Home | A "Recent" section under the chart, grouped by day, with daily totals |
@@ -228,7 +229,7 @@ Our export uses the same format with `"app": "<our app>"`, so a backup always wo
 |---|---|---|
 | **0. Foundation** | Expo SDK 58 project, theme tokens, Drizzle schema + migrations, money/date helpers with tests, spikes S1–S3 | Spikes decided; helpers 100% tested; empty release build measured |
 | **1. Import + Home** | Backup importer with preview; Home with period switcher, summary card, carry-over, donut, category list, recent list | Your real backup shows correct totals (checked by hand against the backup) |
-| **2. Add / Edit** | Sheet with our keypad, last-used category, date change, note, Undo, edit and swipe-delete | Adding an expense takes 3 taps; meets the 150 ms / 100 ms targets |
+| **2. Add / Edit** | Sheet with the phone's number keyboard, last-used category, date change, note, Undo, edit and swipe-delete | Adding an expense takes 3 taps; meets the 150 ms / 100 ms targets |
 | **3. Categories** | List, reorder, archive; New/Edit dialog with Icons / Emoji tabs and colour choice | Archived categories still display correctly in history |
 | **4. Statistics** | Weekly/Monthly/Annual/Custom, bars + donut, comparison with last period, category detail | Totals match Home for the same period |
 | **5. Lend & Borrow** | People, give/get, repayments, balance per person, settle up | Rony shows as one person with ৳2,500 |
@@ -241,7 +242,7 @@ Our export uses the same format with `"app": "<our app>"`, so a backup always wo
 
 | Question | Answer | Effect on the plan |
 |---|---|---|
-| Platforms | **Android only** | No iOS testing. Android-only Compose components from `@expo/ui` are fine to use. |
+| Platforms | **Android only** | No iOS testing. Android-only native modules are fine to use. |
 | App name | Not chosen yet; shortlist below | — |
 | Loans in balance | **Yes** | See section 6: balance includes lending and borrowing. Loans stay out of the expense chart. |
 | Week starts on | **Saturday** | Weeks run Sat → Fri. Fixed, so no "week start" setting is needed. |

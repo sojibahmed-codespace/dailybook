@@ -51,3 +51,18 @@ export function applyKey(expr: string, key: KeypadKey, decimals: number): string
 export function hasOperator(expr: string): boolean {
   return /[+-]/.test(expr);
 }
+
+const TYPED_KEYS = new Set<string>(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '+', '-']);
+
+/**
+ * Cleans what the phone keyboard put in the amount field, using the same
+ * rules as the keypad: a comma counts as the decimal point, other characters
+ * are dropped, at most `decimals` digits after the point, no leading zeros.
+ */
+export function normalizeAmountText(text: string, decimals: number): string {
+  let expr = '';
+  for (const raw of text.replace(/,/g, '.').replace(/[−–]/g, '-')) {
+    if (TYPED_KEYS.has(raw)) expr = applyKey(expr, raw as KeypadKey, decimals);
+  }
+  return expr;
+}
