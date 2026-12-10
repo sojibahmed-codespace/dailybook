@@ -87,6 +87,18 @@ Developer: MERN background, a little React Native.
 - Tests: 102, including archive/restore/delete/undo, order, names and the import cases against real SQLite.
 - Still to check on the Y11: the keyboard on the edit screen (search box and Save button stay visible).
 
+### Phase 4 results
+
+- **Statistics** (Menu → Statistics): **Week** (Saturday → Friday), **Month**, **Year** or **Custom** (From / To with Android's date picker). Arrows move to the period before or after; tap the title to come back to now. The arrow into the future is off.
+- A strip with **Income, Expenses and Left over** (or Overspent). These use the same sums as Home: for December 2026 both show ৳22,000 / ৳4,600 with the CoinPie backup.
+- **Expenses / Income** switch, then a card with the total, number of entries, the average ("about ৳460 a day"; a month a year in Year view) and the change from before. A period still going on is compared with **the same days** last time (1–10 Dec with 1–10 Nov), so a half month isn't measured against a whole one.
+- **Bars:** 7 days for a week, each day for a month, 12 months for a year; a custom range uses days, weeks or months by length. Tap a bar to see its day and amount. A line shows the average.
+- **By category:** donut and list as on Home; tap a category to open its detail.
+- **Category detail** (from Statistics or from Home's list): the same period picker, total, change, bars in the category's colour, and its entries grouped by day. A pencil opens the category editor. Works for archived categories too.
+- Drawn with plain views, no chart library: no app-size cost.
+- Tests: 115 (period maths, bars adding up to the total, and Statistics sums equal to Home's).
+- Not yet: tapping an entry in category detail to edit it (it lives in the Home sheet for now).
+
 ### Spikes (small experiments in week 1 before committing)
 
 - **S1 — Bottom sheet.** Compare the native `@expo/ui` `ModalBottomSheet` (via its gorhom-compatible wrapper) against `@gorhom/bottom-sheet`. Pass condition: opens in under 150 ms, the keypad/keyboard doesn't push or cover the Save button, and swipe-to-close feels native. Pick the winner.

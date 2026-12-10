@@ -17,13 +17,16 @@ src/
     menu.tsx      menu (most items arrive in later phases)
     categories.tsx     category list: reorder, archived ones, restore
     category-edit.tsx  new / edit category: name, colour, icon or emoji, archive or delete
+    stats.tsx          Statistics: week / month / year / custom, totals, bars, by category
+    category/[id].tsx  one category's entries, total and bars for a period
     lab.tsx       developer lab for the Phase 0 tests (removed before release)
   components/     shared UI (AppText, Money, Donut, CategoryIcon, Snackbar, …)
     entry/        the Add / Edit sheet
     home/         the Home screen's cards
+    stats/        bar chart, period picker, trend card (Statistics and category detail)
   db/             schema, connection, live queries, queries, entries, categories, backup import, seed data
     testing/      runs the real queries on Node's SQLite for the tests
-  lib/            pure logic with tests: money, currency, dates, keypad, colour, category icons, CoinPie backups
+  lib/            pure logic with tests: money, currency, dates, keypad, colour, category icons, periods, CoinPie backups
     testing/      a made-up sample backup used by the tests
   storage/        settings (MMKV)
   theme/          colours, spacing, text sizes, ThemeProvider

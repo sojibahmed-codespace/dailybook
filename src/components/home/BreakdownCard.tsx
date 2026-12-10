@@ -1,14 +1,14 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { router } from 'expo-router';
+import { memo, useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
-import { CategoryIcon } from '@/components/CategoryIcon';
-import { Donut, type DonutSlice } from '@/components/Donut';
+import { CategoryBreakdown } from '@/components/CategoryBreakdown';
 import { Money } from '@/components/Money';
 import { useLiveQuery } from '@/db/live';
-import { loanBalances, totalsByCategory } from '@/db/queries';
+import { loanBalances } from '@/db/queries';
 import type { DayRange } from '@/lib/date';
-import { formatMoney, percentOf } from '@/lib/money';
+import { periodToParams } from '@/lib/period';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { Tabs } from './Tabs';
@@ -19,9 +19,6 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'INCOME', label: 'Income' },
   { key: 'LOANS', label: 'Loans' },
 ];
-
-/** The donut shows the 5 biggest categories; the rest share one grey slice. */
-const MAX_SLICES = 5;
 
 type Props = { currency: string; range: DayRange; monthName: string };
 
@@ -34,60 +31,20 @@ export const BreakdownCard = memo(function BreakdownCard({ currency, range, mont
       {tab === 'LOANS' ? (
         <LoansPanel currency={currency} />
       ) : (
-        <CategoryPanel type={tab} currency={currency} range={range} monthName={monthName} />
+        <CategoryBreakdown
+          type={tab}
+          currency={currency}
+          range={range}
+          label={tab === 'EXPENSE' ? `Spent in ${monthName}` : `Income in ${monthName}`}
+          emptyText={tab === 'EXPENSE' ? `No expenses in ${monthName}.` : `No income in ${monthName}.`}
+          onPressCategory={(id) =>
+            router.push({ pathname: '/category/[id]', params: { id: String(id), currency, ...periodToParams({ kind: 'month', range }) } })
+          }
+        />
       )}
     </View>
   );
 });
-
-function CategoryPanel({ type, currency, range, monthName }: { type: 'EXPENSE' | 'INCOME'; currency: string; range: DayRange; monthName: string }) {
-  const t = useTheme();
-  const load = useCallback(() => totalsByCategory(type, currency, range), [type, currency, range]);
-  const rows = useLiveQuery(['entries', 'categories'], load);
-  const total = rows.reduce((s, r) => s + r.total, 0);
-
-  const slices = useMemo<DonutSlice[]>(() => {
-    const top = rows.slice(0, MAX_SLICES).map((r) => ({ key: r.categoryId, value: r.total, color: r.color }));
-    const rest = rows.slice(MAX_SLICES).reduce((s, r) => s + r.total, 0);
-    return rest > 0 ? [...top, { key: 'other', value: rest, color: t.c.textFaint }] : top;
-  }, [rows, t.c.textFaint]);
-
-  const label = type === 'EXPENSE' ? `Spent in ${monthName}` : `Income in ${monthName}`;
-  const spoken = `${label}: ${formatMoney(total, currency)}. ` + rows.map((r) => `${r.name} ${percentOf(r.total, total)} percent`).join(', ');
-
-  return (
-    <View style={styles.panel}>
-      <View style={styles.donut}>
-        <Donut slices={slices} accessibilityLabel={spoken}>
-          <AppText variant="small" color={t.c.textMuted} style={styles.center}>
-            {label}
-          </AppText>
-          <Money minor={total} currency={currency} variant="amountXL" fit style={styles.center} />
-        </Donut>
-      </View>
-      {rows.length === 0 ? (
-        <AppText color={t.c.textMuted} style={styles.center}>
-          {type === 'EXPENSE' ? `No expenses in ${monthName}.` : `No income in ${monthName}.`}
-        </AppText>
-      ) : (
-        rows.map((r) => (
-          <View key={r.categoryId} style={styles.row}>
-            <CategoryIcon icon={r.icon} isEmoji={r.isEmoji} color={r.color} size={44} />
-            <View style={styles.grow}>
-              <AppText variant="label" numberOfLines={1}>
-                {r.name}
-              </AppText>
-              <AppText variant="small" color={t.c.textMuted}>
-                {percentOf(r.total, total)}%
-              </AppText>
-            </View>
-            <Money minor={r.total} currency={currency} variant="label" style={styles.bold} />
-          </View>
-        ))
-      )}
-    </View>
-  );
-}
 
 function LoansPanel({ currency }: { currency: string }) {
   const t = useTheme();
@@ -145,8 +102,6 @@ function LoansPanel({ currency }: { currency: string }) {
 const styles = StyleSheet.create({
   card: { paddingHorizontal: 18, paddingBottom: 18 },
   panel: { gap: 14, paddingTop: 18 },
-  donut: { alignItems: 'center', paddingVertical: 4 },
-  center: { textAlign: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   grow: { flex: 1 },
   bold: { fontWeight: '700' },

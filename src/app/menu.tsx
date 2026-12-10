@@ -11,7 +11,7 @@ type Item = { icon: keyof typeof MaterialCommunityIcons.glyphMap; label: string;
 
 const ITEMS: Item[] = [
   { icon: 'shape-outline', label: 'Categories', href: '/categories' },
-  { icon: 'chart-box-outline', label: 'Statistics' },
+  { icon: 'chart-box-outline', label: 'Statistics', href: '/stats' },
   { icon: 'account-cash-outline', label: 'Lend & Borrow' },
   { icon: 'cog-outline', label: 'Settings' },
   { icon: 'cloud-upload-outline', label: 'Back up data' },

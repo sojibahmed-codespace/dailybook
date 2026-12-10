@@ -76,6 +76,50 @@ export function periodSummary(currency: string, range: DayRange): PeriodSummary 
   return { ...inPeriod, carriedOver, balance: carriedOver + netOf(inPeriod) };
 }
 
+/** Entries of one type (and optionally one category) in a period, for one currency. */
+function typeFilter(type: 'EXPENSE' | 'INCOME', currency: string, range: DayRange, categoryId?: number) {
+  return and(
+    eq(entries.currency, currency),
+    between(entries.epochDay, range.start, range.end),
+    eq(categories.type, type),
+    categoryId === undefined ? undefined : eq(entries.categoryId, categoryId),
+  );
+}
+
+/** Total per day (days with nothing are left out), for the Statistics bars. */
+export function dailyTotals(type: 'EXPENSE' | 'INCOME', currency: string, range: DayRange, categoryId?: number): Map<number, number> {
+  const rows = db
+    .select({ day: entries.epochDay, total: sumAmount })
+    .from(entries)
+    .innerJoin(categories, eq(entries.categoryId, categories.id))
+    .where(typeFilter(type, currency, range, categoryId))
+    .groupBy(entries.epochDay)
+    .all();
+  return new Map(rows.map((r) => [r.day, r.total]));
+}
+
+/** One total and how many entries make it up. */
+export function typeTotal(type: 'EXPENSE' | 'INCOME', currency: string, range: DayRange, categoryId?: number) {
+  const row = db
+    .select({ total: sumAmount, n: count() })
+    .from(entries)
+    .innerJoin(categories, eq(entries.categoryId, categories.id))
+    .where(typeFilter(type, currency, range, categoryId))
+    .get();
+  return { total: row?.total ?? 0, count: row?.n ?? 0 };
+}
+
+/** Every entry of a category in a period, newest first (for the category detail screen). */
+export function categoryEntries(categoryId: number, currency: string, range: DayRange, limit = 500) {
+  return db
+    .select({ id: entries.id, amount: entries.amount, epochDay: entries.epochDay, note: entries.note })
+    .from(entries)
+    .where(and(eq(entries.categoryId, categoryId), eq(entries.currency, currency), between(entries.epochDay, range.start, range.end)))
+    .orderBy(desc(entries.epochDay), desc(entries.createdAt))
+    .limit(limit)
+    .all();
+}
+
 /** Recent entries in a period, newest first, with their category. */
 export function recentEntries(currency: string, range: DayRange, limit = 60) {
   return db

@@ -111,3 +111,26 @@ describe('activeCategories', () => {
     add('Old');
   });
 });
+
+describe('statistics', () => {
+  const dec = monthRange(2026, 12);
+
+  it('per-day totals add up to the same totals Home shows', () => {
+    const byDay = q.dailyTotals('EXPENSE', 'BDT', dec);
+    expect(byDay.get(d(8))).toBe(47000);
+    const sum = [...byDay.values()].reduce((a, b) => a + b, 0);
+    expect(sum).toBe(q.periodSummary('BDT', dec).expense);
+    expect(q.typeTotal('EXPENSE', 'BDT', dec)).toEqual({ total: q.periodSummary('BDT', dec).expense, count: 4 });
+    expect(q.typeTotal('INCOME', 'BDT', dec).total).toBe(q.periodSummary('BDT', dec).income);
+    const byCategory = q.totalsByCategory('EXPENSE', 'BDT', dec).reduce((a, r) => a + r.total, 0);
+    expect(byCategory).toBe(sum);
+  });
+
+  it('one category, including an archived one', () => {
+    expect(q.typeTotal('EXPENSE', 'BDT', dec, 1)).toEqual({ total: 52000, count: 2 });
+    expect(q.typeTotal('EXPENSE', 'BDT', dec, 3)).toEqual({ total: 2000, count: 1 });
+    expect([...q.dailyTotals('EXPENSE', 'BDT', dec, 1).keys()].sort()).toEqual([d(1), d(8)]);
+    expect(q.categoryEntries(1, 'BDT', dec).map((e) => e.amount)).toEqual([47000, 5000]);
+    expect(q.categoryEntries(1, 'USD', dec).map((e) => e.amount)).toEqual([999]);
+  });
+});
