@@ -1,0 +1,254 @@
+# Daybook — Research & Build Plan
+
+Status: **Phase 0 built, waiting for tests on the phone** (10 Dec 2026). App name: **Daybook**.
+Reference: the CoinPie screenshots and backup (`coinpie-backup-2026-12-10.json`, format version 2).
+Developer: MERN background, a little React Native.
+
+---
+
+## 1. Goals, as numbers we can check
+
+"Fast" and "good UI" only help if we can measure them. These are our **targets**, to be checked on a release build on the test phone: **Vivo Y11 (2019)** — Snapdragon 439, 3 GB RAM, Android 9, 720p screen. That is a slow phone, which makes it the right one to test on: if it's smooth there, it's smooth everywhere. These are goals, not promises. Spike S3 measures an empty app on this phone first, and if the 1.0 s start target turns out to be impossible even for an empty app, we adjust that one number.
+
+| Metric | Target | How we measure |
+|---|---|---|
+| Cold start to a usable Home screen | under 1.0 s | `adb shell am start -W`, plus a timestamp when the first screen draws |
+| Tap "– Expenses" → sheet open with amount ready to type | under 150 ms, no dropped frames | Perf Monitor / screen recording |
+| Tap Save → Home totals and chart updated | under 100 ms | Timestamp log |
+| Scrolling a month of transactions | 60 fps, no blank rows | Perf Monitor |
+| Switching month / week | under 100 ms | Timestamp log |
+| Download size (Play Store AAB) | under 15 MB | Play Console / `bundletool` |
+| Memory while idle | under 150 MB | Android Studio profiler |
+| Adding an expense | **3 taps + amount typed** (amount → category → Save) | Count it |
+
+---
+
+## 2. Stack (checked against current releases)
+
+| Layer | Choice | Notes |
+|---|---|---|
+| Framework | **Expo SDK 58** (React Native 0.88, New Architecture, Hermes) | Latest stable, released 15 Oct 2026. Hermes compiles JS to bytecode ahead of time, which speeds startup and saves memory on low-end Android. |
+| Language | TypeScript (strict) | |
+| Navigation | **Expo Router** | File-based, like Next.js. Since SDK 56 it no longer depends on React Navigation. |
+| Database | **expo-sqlite + Drizzle ORM** | Drizzle's `useLiveQuery` re-runs a query when its tables change, so screens update themselves after a save. |
+| Settings | **react-native-mmkv** | Synchronous reads, so the theme and text size are known before the first frame and there's no flash of the wrong theme. |
+| UI state | **Zustand** | Only for small things like the selected period or sheet open/closed. Data comes from SQLite, not a global store. |
+| Lists | **FlashList v2** | Needs the New Architecture, which we have. Pure JS. Legend List is the backup option. |
+| Animation | **Reanimated** | Runs animations on the UI thread so they don't stutter. |
+| Native components | **@expo/ui** (Jetpack Compose) | Stable since SDK 56. Gives real Material 3 bottom sheet, switches, segmented buttons and dynamic colours. See spike S1. |
+| Chart | **react-native-svg**, hand-drawn donut | No chart library. Only 2 kinds of chart (donut, bars). |
+| Icons | `@expo/vector-icons` (MaterialCommunityIcons) | Only the icons we use end up in the build. |
+| Font | System Roboto, with tabular (equal-width) numerals for amounts | No custom font to load, so it doesn't slow startup. Numbers stay lined up. |
+| Backup | expo-file-system + expo-sharing + expo-document-picker | Imports and exports the CoinPie v2 format. |
+| Build | EAS Build → AAB for the Play Store, split APKs for testing | |
+| Tests | Vitest for pure logic (money, dates, importer) | The money and date code must be correct, so it gets tests. |
+
+**Not using:** Redux, a UI kit (NativeBase/Tamagui/Paper), chart libraries, Moment.js/date-fns, or WatermelonDB. Each would add size or startup cost for little benefit at this scale.
+
+### Phase 0 results so far
+
+- **Versions installed:** Expo SDK 58.1, React Native 0.88.2, React 19.3, expo-sqlite 58, drizzle-orm 0.45, react-native-mmkv 4.3, @expo/ui 58.1, @gorhom/bottom-sheet 5.2, Reanimated 4.7.
+- **Android 9 is supported:** React Native 0.88 needs Android 7+ (minSdk 24).
+- **JS bundle:** 4.8 MB of Hermes bytecode (before any real screens). Only one icon font is included.
+- **S2 decided — our own live-query hook** (`src/db/live.ts`). Reading Drizzle's `useLiveQuery` source showed it (a) only watches the main table, so joins with categories don't refresh, (b) re-runs once per changed row, and (c) is asynchronous, so the first frame is always empty. Ours runs synchronously on first render, lists its tables, and batches change events. Speed on the Y11 is still to be measured in the Lab.
+- **S1 and S3:** set up in the Lab screen; need numbers from the Vivo Y11 release build.
+- **Tests:** 34 unit tests (money, dates, keypad, colours, and the real SQL queries run against SQLite in Node). The SQL test already caught one bug (sorting by a column name Drizzle doesn't create).
+
+### Spikes (small experiments in week 1 before committing)
+
+- **S1 — Bottom sheet.** Compare the native `@expo/ui` `ModalBottomSheet` (via its gorhom-compatible wrapper) against `@gorhom/bottom-sheet`. Pass condition: opens in under 150 ms, the keypad/keyboard doesn't push or cover the Save button, and swipe-to-close feels native. Pick the winner.
+- **S2 — Live queries.** Check that `useLiveQuery` with a changing month parameter re-runs correctly. There's an open question about this on GitHub. Fallback: a ~20-line hook built on `addDatabaseChangeListener`.
+- **S3 — Cold start.** Build an empty release app on SDK 58 and measure it on the low-end phone. This gives the baseline our own code must not make much worse.
+
+---
+
+## 3. How we make it fast
+
+### 3.1 Startup
+1. **Keep the first screen small.** Home loads only the summary card, the donut and the category list. Statistics, Categories, Loans, Settings and the emoji grid load the first time you open them.
+2. **Read settings synchronously** from MMKV, so the theme is correct on the first frame.
+3. **Hide the splash screen only when Home has real data.** No loading spinner flashing in between.
+4. **Open the database once** in a top-level provider. Create indexes during migration, not at startup.
+5. **No network calls at all.** The app is fully offline.
+
+### 3.2 Data
+- **All totals are calculated in SQL** with `SUM … GROUP BY`, never by loading every row into JavaScript.
+- **Indexes:** `entries(epoch_day)`, `entries(category_id, epoch_day)`, `loan_entries(person_id)`.
+- **Money is whole numbers in paisa** (the same as the backup). Never floating-point.
+- **Dates are `epochDay`** (days since 1 Jan 1970, local time). Months and weeks become simple ranges like `BETWEEN a AND b`. No time-zone bugs.
+- **Carry-over is calculated** as one query (`SUM` of everything before the month starts), not stored.
+- Write helper functions: `monthRange(y, m)`, `weekRange(day)` (weeks run **Saturday → Friday**; day of week = `(epochDay + 4) % 7`, where 0 = Sunday and 6 = Saturday) and `formatMoney(minor, currency)`, all covered by tests.
+
+### 3.3 Rendering
+- Each screen subscribes to **one or two queries**, and we pass simple values down to child components.
+- Wrap list rows and the donut in `React.memo`. The donut redraws only when its slices change.
+- FlashList for any list that can grow (transactions, loans). Use plain views for short fixed lists like the top 5 categories.
+- **Use our own number keypad inside the Add sheet instead of the system keyboard.** It opens instantly (the system keyboard is slow to appear and shifts the layout), looks the same on every phone, and lets us add `+` / `−` for quick sums like `120+40`.
+- Animate only `transform` and `opacity`, on the UI thread with Reanimated.
+
+### 3.4 Size
+- AAB for the Play Store; per-CPU APKs for testing.
+- Turn on R8 / resource shrinking in release builds.
+- Check what takes space with Android Studio's APK Analyzer after each phase. If something unexpected adds over 1 MB, investigate it.
+
+---
+
+## 4. UI and design system
+
+### 4.1 Visual language (taken from the reference)
+| Token | Light | Dark |
+|---|---|---|
+| `bg` | `#F6F1EA` (cream) | `#121110` |
+| `surface` (cards) | `#FFFCF8` | `#1C1A18` |
+| `text` | `#141210` | `#F4EFE8` |
+| `textMuted` | `#6E655C` | `#A39A90` |
+| `primary` / expense | `#FF5A1F` (orange) | `#FF7A45` |
+| `income` | `#1FA37A` (green) | `#3CC795` |
+| `ink` button | `#141210` | `#F4EFE8` |
+| `border` | `#E9DFD3` | `#2B2825` |
+
+- Corner radius: cards **24**, buttons **28** (pill shape), category tiles **16**, inputs **20**.
+- Spacing: steps of 4 (4 / 8 / 12 / 16 / 24 / 32).
+- Text: page titles 28/700, big amounts 32/700 with tabular numerals, labels 15/500, small text 13/500.
+- **Colour always comes with an icon or label** (green dot plus the word "Income"), so the app works for colour-blind users.
+- Minimum touch target 48 dp. Bottom buttons sit in the thumb zone.
+- No "wallpaper colours" (Material You) option: it needs Android 12+, and the test phone runs Android 9. Our own orange theme is used everywhere.
+
+### 4.2 Motion
+- The sheet slides up, about 250 ms with a spring.
+- The donut sweeps in once when the screen first opens, about 400 ms. **Not** on every month change; it just morphs to the new values.
+- A light vibration (haptic) on Save, and on reaching the end of a swipe.
+- Respect the phone's **Reduce motion** setting: turn off sweeps and springs.
+
+### 4.3 Accessibility and text size
+- The **Text size** setting scales one base number that all type sizes come from (Small 0.9× / Default / Large 1.15× / Huge 1.3×). Layouts must still work at 1.3×, so long amounts drop to a second line instead of being cut off.
+- Every icon button gets an `accessibilityLabel`. The donut gets a spoken summary ("Food 49 percent, ৳1,055…").
+- Contrast: body text at least 4.5:1 against its background. Check muted grey on cream; it's the riskiest pair.
+
+---
+
+## 5. UX: what we keep from the reference, and what we improve
+
+### Keep
+- The two big **+ Income / – Expenses** buttons fixed at the bottom of Home.
+- The month overview card (Income / Expense / Balance) and the "carried over" line.
+- Donut + category list, with tabs for Expenses / Income / Loans.
+- A category grid with icons in the Add sheet; icon *or* emoji plus colour for new categories.
+
+### Improve (found in the screenshots and backup data)
+| Problem in the reference | Our fix |
+|---|---|
+| Amount uses the system keyboard | Our own keypad with `+ −` and ⌫, so it opens instantly |
+| Category has to be picked every time | Pre-select the **last-used** category; show the most-used 8 first |
+| No way to fix a mistake quickly | After saving, show "Saved ৳120 Food · **Undo**" for 4 s |
+| No list of individual transactions on Home | A "Recent" section under the chart, grouped by day, with daily totals |
+| Tapping a category leads nowhere useful | Category detail: list of its transactions for the period + total |
+| Can't edit or delete an entry easily | Tap a row to edit in the same sheet; swipe left to delete (with Undo) |
+| "Rony" appears twice (two separate person records) | Pick from existing people while typing a name; on import, offer to merge people with the same name |
+| A "Loan" expense category exists *and* a separate loans feature, so money can be counted twice | Loans live only in Lend & Borrow. On import, ask about entries in the "Loan" category |
+| Two expense tiles with a "$" icon and no visible name | Names under tiles shorten with "…" but are never blank; the full name shows on long-press |
+| Deleting a category could wipe its history | Archive instead of delete; old entries keep their icon and name |
+| Empty first launch | Friendly empty state: "Add your first expense" pointing at the button, plus "Import a backup" |
+| Statistics only shows a donut | Add a **bar chart of daily/monthly spending** above the donut, plus "vs last period ▲12%" |
+| Notes are rarely used (2 of 113 entries in the backup) | Keep notes optional and small; suggest recent notes as you type |
+
+### Navigation map
+```
+Home (index)
+ ├─ Add / Edit sheet (expense | income)       ← from bottom buttons or tapping a row
+ ├─ Category detail  /category/[id]?period=…
+ ├─ Statistics       /stats  (Weekly | Monthly | Annual | Custom)
+ ├─ Categories       /categories (Expenses | Income) → New/Edit category dialog
+ ├─ Lend & Borrow    /loans → /loans/[personId] (history + "Record repayment")
+ └─ Settings         /settings (Currency, Theme, Text size, Week starts on, Backup, Restore)
+```
+Use the same side menu (drawer) as the reference. Home is the place you always come back to.
+
+---
+
+## 6. Data model (matches CoinPie v2 so import is easy)
+
+```ts
+categories   (id, name, type: 'EXPENSE'|'INCOME', icon, isEmoji, color: '#RRGGBB',
+              position, archivedAt?)            UNIQUE(type, name) for active ones
+entries      (id, amount /*minor units*/, currency /*'BDT'*/, categoryId, epochDay, note?, createdAt, updatedAt)
+people       (id, name, phone?, createdAt)
+loanEntries  (id, personId, dir: 'GAVE'|'GOT', amount /*minor units*/, currency, epochDay, note?, createdAt)
+meta         (key, value)                       -- schema version, import history
+```
+- Income or expense comes from the category (as in the backup), so it's never stored twice.
+- Person balance = Σ GAVE − Σ GOT. Positive means "owes you", negative means "you owe".
+- **Loans count in the balance** (your decision). Balance = income − expenses − money lent + money paid back to you. Borrowing works the other way: money you borrow raises the balance, and repaying it lowers it. The carry-over from last month uses the same formula. Loans are still **not** expenses, so they never appear in the expense donut or percentages. The Balance card shows a small line underneath, e.g. "Includes ৳60 lent this month", so the number never looks wrong.
+
+### Several currencies
+- Each entry and loan record stores its own **currency code** (ISO, e.g. `BDT`, `USD`, `INR`). Amounts are whole numbers in that currency's smallest unit, using a built-in table of decimals (BDT/USD = 2, JPY = 0).
+- Settings has a **main currency** (default ৳ BDT). The Add sheet uses the main currency, with a small currency chip next to the amount to change it for one entry. It remembers the last one used.
+- **Totals never mix currencies.** Home and Statistics show one currency at a time. If you have entries in more than one, a currency switcher appears at the top (৳ BDT · $ USD). People who only use one currency never see it.
+- Loans: a person's balance is shown per currency ("Owes you ৳2,500 + $20").
+- Converting everything into one total needs exchange rates, which means internet or typing rates by hand. That's **left out of version 1**; we can add manual rates later if you want a combined total.
+
+### Importing the CoinPie v2 backup
+| Backup | Ours | Change needed |
+|---|---|---|
+| `categories[].color` (Android colour number, e.g. 4294924831) | `#FF5A1F` | Convert: `'#' + (n & 0xFFFFFF).toString(16).padStart(6,'0')` |
+| `categories[].icon` (`restaurant`, `bus`, …) | MaterialCommunityIcons name | A lookup table (`restaurant→silverware-fork-knife`, `bus→bus`, …); unknown names get a default icon |
+| `categories[].emoji` (true/false) | `isEmoji` | Rename |
+| `entries[]` | `entries` | Copy, setting `currency = 'BDT'` (the backup has no currency field) |
+| `people[]`, `loanEntries[]` | same | Offer to merge people with the same name; set `currency = 'BDT'` |
+| `exportedAt`, `version` | `meta` | Reject versions we don't support with a clear message |
+
+The import runs in **one database transaction**, so it either fully succeeds or changes nothing. Before importing, show a preview: "113 entries, 19 categories, 3 people, 4 loans — 2 Nov → 9 Dec 2026", and ask whether to **Replace** or **Merge**.
+
+Our export uses the same format with `"app": "<our app>"`, so a backup always works with both apps.
+
+---
+
+## 7. Build phases
+
+| Phase | What we build | Done when |
+|---|---|---|
+| **0. Foundation** | Expo SDK 58 project, theme tokens, Drizzle schema + migrations, money/date helpers with tests, spikes S1–S3 | Spikes decided; helpers 100% tested; empty release build measured |
+| **1. Import + Home** | Backup importer with preview; Home with period switcher, summary card, carry-over, donut, category list, recent list | Your real backup shows correct totals (checked by hand against the backup) |
+| **2. Add / Edit** | Sheet with our keypad, last-used category, date change, note, Undo, edit and swipe-delete | Adding an expense takes 3 taps; meets the 150 ms / 100 ms targets |
+| **3. Categories** | List, reorder, archive; New/Edit dialog with Icons / Emoji tabs and colour choice | Archived categories still display correctly in history |
+| **4. Statistics** | Weekly/Monthly/Annual/Custom, bars + donut, comparison with last period, category detail | Totals match Home for the same period |
+| **5. Lend & Borrow** | People, give/get, repayments, balance per person, settle up | Rony shows as one person with ৳2,500 |
+| **6. Settings + export** | Theme (light/dark/system), text size, main currency, backup/restore | Export → wipe → import gives identical data |
+| **7. Polish + release** | Empty states, haptics, reduce motion, accessibility pass, app icon/splash, size check, Play Store AAB | Every target in section 1 met on the low-end phone |
+
+---
+
+## 8. Decisions (answered 10 Dec 2026)
+
+| Question | Answer | Effect on the plan |
+|---|---|---|
+| Platforms | **Android only** | No iOS testing. Android-only Compose components from `@expo/ui` are fine to use. |
+| App name | Not chosen yet; shortlist below | — |
+| Loans in balance | **Yes** | See section 6: balance includes lending and borrowing. Loans stay out of the expense chart. |
+| Week starts on | **Saturday** | Weeks run Sat → Fri. Fixed, so no "week start" setting is needed. |
+| Currencies | **Several** | Currency stored on every entry and loan; totals per currency; no conversion in v1. |
+| Test phone | **Vivo Y11 (2019)** — Snapdragon 439, 3 GB RAM, Android 9 | Above the minimum (Expo SDK 57 needs Android 7+; confirm SDK 58 in Phase 0). No Material You. A slow phone, so every speed target gets tested on it. |
+
+### App name shortlist
+Before choosing, search the Play Store for the name to make sure no existing app uses it.
+
+| Name | Meaning / feel |
+|---|---|
+| **Kori** (কড়ি) — *my pick* | The cowrie shell, used as money in old Bengal. Short, unusual, not tied to one currency, and easy to draw as a logo (an orange cowrie shell). |
+| **Hisab** (হিসাব) | "Account / reckoning" — the word people already use ("hisab rakha"). Very clear, but probably used by other apps already. |
+| **Hisabi** | A friendlier version of Hisab ("someone who keeps good accounts"). Less likely to be taken. |
+| **Tonka** | Playful twist on *taka*. Fun, but feels Taka-only, while the app now supports several currencies. |
+| **Daybook** | The English accounting term for a daily ledger. Clear to anyone, quite plain. |
+| **Pennywise** | Means careful with money, but a well-known horror clown shares the name. Probably avoid. |
+
+Avoid anything close to **Khata** (Khatabook is a large existing brand) and anything with **"Coin"** or **"Pie"** (too close to CoinPie).
+
+## Sources
+- [Expo SDK 58 changelog](https://expo.dev/changelog/sdk-58)
+- [Expo SDK 56 changelog](https://expo.dev/changelog/sdk-56) / [Expo UI stable announcement](https://expo.dev/blog/expo-ui-stable-sdk-56)
+- [Expo UI — Jetpack Compose components](https://docs.expo.dev/versions/v58.0.0/sdk/ui/jetpack-compose/) · [Bottom sheet](https://docs.expo.dev/versions/v58.0.0/sdk/ui/jetpack-compose/bottomsheet/) · [Gorhom-compatible bottom sheet](https://docs.expo.dev/versions/latest/sdk/ui/drop-in-replacements/bottomsheet/) · [Material colours](https://docs.expo.dev/versions/v58.0.0/sdk/ui/jetpack-compose/colors/)
+- [Modern SQLite for React Native apps (Expo blog)](https://expo.dev/blog/modern-sqlite-for-react-native-apps)
+- [Drizzle — Expo SQLite live queries (v0.31.1)](https://orm.drizzle.team/docs/latest-releases/drizzle-orm-v0311) · [Drizzle discussion on live-query parameters](https://github.com/drizzle-team/drizzle-orm/discussions/2447)
+- [FlashList v2 (Shopify Engineering)](https://shopify.engineering/flashlist-v2) · [Best React Native list component (Expo blog)](https://expo.dev/blog/what-is-the-best-react-native-list-component)
+- [Expo — Using Hermes](https://docs.expo.dev/guides/using-hermes/) · [Expo — App size](https://docs.expo.dev/distribution/app-size/)
+- [OneTap finance app case study (entry flow, usability test)](https://contra.com/p/OE3bL7WE-one-tap-personal-finance-app-concept) · [MacStories — Next expense tracker review](https://www.macstories.net/reviews/how-i-track-my-expenses-next-for-iphone-and-ipad/) · [Spentt case study](https://uxplanet.org/spentt-expense-and-subscription-tracker-ui-ux-case-study-71d12735fa0)

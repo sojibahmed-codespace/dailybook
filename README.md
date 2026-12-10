@@ -1,0 +1,98 @@
+# Daybook
+
+A fast, offline daily expense and income tracker for Android.
+Built with Expo SDK 58 (React Native 0.88), SQLite + Drizzle, MMKV.
+
+The full plan is in [`docs/PLAN.md`](docs/PLAN.md).
+
+## Project layout
+
+```
+src/
+  entry.ts        app start (entry.web.ts: browser version)
+  app/            screens (Expo Router: every file is a route)
+    _layout.tsx   root: theme, database startup, splash screen
+    index.tsx     Home (Phase 0 placeholder)
+    lab.tsx       developer lab for the Phase 0 tests (removed before release)
+  components/     shared UI (AppText, Keypad, CategoryIcon, …)
+  db/             schema, connection, live queries, queries, seed data
+  lib/            pure logic with tests: money, currency, dates, keypad, colour
+  storage/        settings (MMKV)
+  theme/          colours, spacing, text sizes, ThemeProvider
+  perf/           startup timing
+drizzle/          generated SQL migrations (don't edit by hand)
+```
+
+## Everyday commands
+
+```bash
+npm test               # unit tests (money, dates, keypad, real SQL queries)
+npm run typecheck      # TypeScript
+npx expo lint          # lint
+npm run db:generate    # after changing src/db/schema.ts: creates a new migration
+```
+
+## Preview in your browser (quickest)
+
+```bash
+npm run web
+```
+
+It opens in your browser. To see it at phone size, open Chrome DevTools
+(F12), click the phone/tablet icon and choose a phone size (360 × 772 is
+close to the Vivo Y11). Saved code changes appear instantly.
+
+- Use it for **layout, colours, text and dark mode**. Not for speed, and not
+  for Android-only parts (the native bottom sheet, vibration).
+- Data is saved in that browser, separate from your phone.
+- Empty screen? Use **Lab → +5,000 test rows** to fill it with sample data.
+- Use **Chrome or Edge**. The browser version of SQLite needs a modern browser.
+
+## Running it on your phone
+
+This app uses native modules (MMKV, Expo UI), so the **Expo Go app won't
+work**. You need your own build. Two ways:
+
+### Option A: cloud build with EAS (no Android Studio needed)
+
+1. Create a free account at expo.dev.
+2. Log in and build an installable APK:
+   ```bash
+   npx eas-cli@latest login
+   ```
+   ```bash
+   npx eas-cli@latest build -p android --profile development
+   ```
+3. Open the link it prints on the phone and install the APK.
+4. Start the dev server on your computer (phone on the same Wi-Fi) and open the app:
+   ```bash
+   npx expo start --dev-client
+   ```
+
+For **speed measurements** use a release build instead, because development builds are several times slower:
+```bash
+npx eas-cli@latest build -p android --profile preview
+```
+
+### Option B: local build (Android Studio installed, phone connected by USB)
+
+Turn on USB debugging on the phone (Settings → About phone → tap "Software
+version" 7 times → Developer options → USB debugging), then:
+```bash
+npx expo run:android
+```
+Release build for measurements:
+```bash
+npx expo run:android --variant release
+```
+
+## Phase 0 tests on the Vivo Y11
+
+Open the flask button on Home → **Lab**, using a **release** build.
+
+| Test | What to do | Write down |
+|---|---|---|
+| S3 Startup | Force-stop the app, open it, open Lab. Also run `adb shell am start -W -n app.daybook/.MainActivity` (TotalTime). Repeat 3×. | "JS start → Home drawn", TotalTime |
+| S2 Database | Tap **+5,000 test rows**, then **Time month query**, then **Delete test rows**. | Insert time, "Write → screen updated", query avg |
+| S1 Bottom sheet | Open each sheet 5×; type an amount, pick a category, swipe it closed. | Open times; which feels better; any layout problems |
+| Theme | Try dark mode and 1.3× text. | Anything cut off or hard to read |

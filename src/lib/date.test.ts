@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import {
+  addMonths, formatDay, formatRange, fromEpochDay, monthRange, relativeDayLabel,
+  toEpochDay, today, weekday, weekRange, yearRange,
+} from './date';
+
+describe('epoch days', () => {
+  it('matches the values in the CoinPie backup', () => {
+    expect(toEpochDay(2026, 12, 8)).toBe(20795);
+    expect(toEpochDay(2026, 11, 2)).toBe(20759);
+    expect(fromEpochDay(20795)).toEqual({ year: 2026, month: 12, day: 8 });
+  });
+  it('round-trips across leap days and years', () => {
+    for (const [y, m, d] of [[2024, 2, 29], [2000, 1, 1], [1970, 1, 1], [2027, 12, 31]] as const) {
+      expect(fromEpochDay(toEpochDay(y, m, d))).toEqual({ year: y, month: m, day: d });
+    }
+  });
+  it('uses the local calendar date for today', () => {
+    expect(today(new Date(2026, 11, 8, 23, 59))).toBe(20795);
+    expect(today(new Date(2026, 11, 8, 0, 1))).toBe(20795);
+  });
+});
+
+describe('weekday and weeks (Saturday start)', () => {
+  it('knows the day of the week', () => {
+    expect(weekday(0)).toBe(4); // Thu 1 Jan 1970
+    expect(weekday(20795)).toBe(2); // Tue 8 Dec 2026
+  });
+  it('runs Saturday to Friday', () => {
+    const w = weekRange(20795);
+    expect(fromEpochDay(w.start)).toEqual({ year: 2026, month: 12, day: 5 });
+    expect(weekday(w.start)).toBe(6);
+    expect(fromEpochDay(w.end)).toEqual({ year: 2026, month: 12, day: 11 });
+  });
+  it('a Saturday starts its own week, a Friday ends it', () => {
+    const sat = toEpochDay(2026, 12, 5);
+    expect(weekRange(sat).start).toBe(sat);
+    const fri = toEpochDay(2026, 12, 11);
+    expect(weekRange(fri).end).toBe(fri);
+  });
+});
+
+describe('month and year ranges', () => {
+  it('covers whole months including February in leap years', () => {
+    const feb = monthRange(2028, 2);
+    expect(feb.end - feb.start + 1).toBe(29);
+    const dec = monthRange(2026, 12);
+    expect(fromEpochDay(dec.start).day).toBe(1);
+    expect(fromEpochDay(dec.end).day).toBe(31);
+    expect(yearRange(2026).end - yearRange(2026).start + 1).toBe(365);
+  });
+  it('steps months across year boundaries', () => {
+    expect(addMonths(2026, 12, 1)).toEqual({ year: 2027, month: 1 });
+    expect(addMonths(2026, 1, -1)).toEqual({ year: 2025, month: 12 });
+    expect(addMonths(2026, 6, -18)).toEqual({ year: 2024, month: 12 });
+  });
+});
+
+describe('labels', () => {
+  const now = toEpochDay(2026, 12, 10);
+  it('formats days', () => {
+    expect(formatDay(20795, now)).toBe('Tue, 8 Dec');
+    expect(formatDay(toEpochDay(2025, 12, 8), now)).toBe('Mon, 8 Dec 2025');
+    expect(relativeDayLabel(now, now)).toBe('Today');
+    expect(relativeDayLabel(now - 1, now)).toBe('Yesterday');
+  });
+  it('formats ranges', () => {
+    expect(formatRange(weekRange(20795))).toBe('5 Dec – 11 Dec 2026');
+    expect(formatRange({ start: toEpochDay(2026, 12, 26), end: toEpochDay(2027, 1, 1) })).toBe('26 Dec 2026 – 1 Jan 2027');
+  });
+});
