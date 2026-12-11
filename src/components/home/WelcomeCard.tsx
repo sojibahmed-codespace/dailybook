@@ -23,7 +23,7 @@ export const WelcomeCard = memo(function WelcomeCard() {
       <View style={styles.hero}>
         <Logo size={88} />
         <AppText variant="title" accessibilityRole="header" style={styles.center}>
-          Welcome to Day<AppText variant="title" color={t.c.primary}>book</AppText>
+          Welcome to Day<AppText variant="title" color={t.c.primary}>Book</AppText>
         </AppText>
         <AppText color={t.c.textMuted} style={styles.center}>
           Your money, day by day.
@@ -57,7 +57,7 @@ export const WelcomeCard = memo(function WelcomeCard() {
 
       <Pressable onPress={() => router.push('/backup')} accessibilityRole="button" hitSlop={8} style={styles.restore}>
         <AppText variant="small" color={t.c.textMuted} style={{ textDecorationLine: 'underline' }}>
-          New phone? Restore a Daybook backup
+          New phone? Restore a DayBook backup
         </AppText>
       </Pressable>
     </View>

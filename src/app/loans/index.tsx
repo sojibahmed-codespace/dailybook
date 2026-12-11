@@ -61,7 +61,7 @@ export default function LoansScreen() {
               No loans yet
             </AppText>
             <AppText variant="small" color={t.c.textMuted} style={styles.centerText}>
-              When you lend money to someone, or borrow it, note it here. Daybook keeps a running balance with each person.
+              When you lend money to someone, or borrow it, note it here. DayBook keeps a running balance with each person.
             </AppText>
           </View>
         ) : null}

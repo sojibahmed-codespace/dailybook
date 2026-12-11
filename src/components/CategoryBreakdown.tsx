@@ -22,7 +22,7 @@ type Props = {
   /** Words in the middle of the donut, e.g. "Spent in December". */
   label: string;
   emptyText: string;
-  /** Tap a row to open that category (rows aren't buttons without it). */
+  /** Tap a row or a donut slice to open that category (neither is a button without it). */
   onPressCategory?: (categoryId: number) => void;
 };
 
@@ -44,7 +44,12 @@ export const CategoryBreakdown = memo(function CategoryBreakdown({ type, currenc
   return (
     <View style={styles.panel}>
       <View style={styles.donut}>
-        <Donut slices={slices} accessibilityLabel={spoken}>
+        <Donut
+          slices={slices}
+          accessibilityLabel={spoken}
+          // The grey "other" slice is several categories, so only real ones open.
+          onPressSlice={onPressCategory ? (key) => typeof key === 'number' && onPressCategory(key) : undefined}
+        >
           <AppText variant="small" color={t.c.textMuted} style={styles.center}>
             {label}
           </AppText>

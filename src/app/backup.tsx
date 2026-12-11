@@ -125,7 +125,7 @@ function BackupCard() {
       </View>
       {android && !folder ? (
         <AppText variant="small" color={t.c.textMuted}>
-          You’ll pick a folder the first time. Download is a good choice; Daybook remembers it.
+          You’ll pick a folder the first time. Download is a good choice; DayBook remembers it.
         </AppText>
       ) : null}
       {error ? <ErrorLine text={error} /> : null}
@@ -185,7 +185,7 @@ function RestoreIntro({ error, coinPie, onPick }: { error?: string; coinPie?: bo
   return (
     <>
       <AppText color={t.c.textMuted}>
-        Pick a Daybook backup file. You’ll see what’s in it before anything changes.
+        Pick a DayBook backup file. You’ll see what’s in it before anything changes.
       </AppText>
       {error ? <ErrorLine text={error} /> : null}
       {coinPie ? <PillButton label="Open CoinPie import" icon="tray-arrow-down" onPress={() => router.push('/import')} /> : null}
@@ -266,8 +266,8 @@ function RestorePreview({
         <Icon name="alert-outline" size={20} color={t.c.expense} />
         <AppText variant="small" style={{ flex: 1 }}>
           {existing > 0
-            ? `This replaces everything in Daybook now, including your ${existing} ${existing === 1 ? 'entry' : 'entries'}. Your settings come from the backup too.`
-            : 'This replaces everything in Daybook now. Your settings come from the backup too.'}
+            ? `This replaces everything in DayBook now, including your ${existing} ${existing === 1 ? 'entry' : 'entries'}. Your settings come from the backup too.`
+            : 'This replaces everything in DayBook now. Your settings come from the backup too.'}
         </AppText>
       </View>
       <PillButton label="Replace my data with this backup" icon="backup-restore" onPress={run} />

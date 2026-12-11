@@ -177,7 +177,7 @@ function PreviewStep({
 
       <View style={{ gap: 8 }}>
         <AppText variant="label" color={t.c.textMuted}>
-          {existing > 0 ? `You already have ${existing} entries in Daybook` : 'Daybook is empty'}
+          {existing > 0 ? `You already have ${existing} entries in DayBook` : 'DayBook is empty'}
         </AppText>
         <ChoiceRow
           selected={mode === 'merge'}
@@ -188,7 +188,7 @@ function PreviewStep({
         <ChoiceRow
           selected={mode === 'replace'}
           title="Replace my data"
-          detail="Deletes all entries, categories and loans in Daybook first."
+          detail="Deletes all entries, categories and loans in DayBook first."
           onPress={() => setMode('replace')}
         />
       </View>

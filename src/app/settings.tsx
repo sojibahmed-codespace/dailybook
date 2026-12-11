@@ -59,7 +59,7 @@ export default function Settings() {
 
         <View style={styles.about}>
           <AppText variant="small" color={t.c.textMuted}>
-            Daybook {Constants.expoConfig?.version ?? ''}
+            DayBook {Constants.expoConfig?.version ?? ''}
           </AppText>
           <AppText variant="small" color={t.c.textFaint} style={{ textAlign: 'center' }}>
             Your data stays on this phone. Nothing is sent anywhere.

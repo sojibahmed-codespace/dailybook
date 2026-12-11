@@ -1,8 +1,9 @@
-import { memo, type ReactNode, useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { type ComponentRef, memo, type ReactNode, useEffect, useRef } from 'react';
+import { type GestureResponderEvent, Pressable, StyleSheet, View } from 'react-native';
 import Animated, { Easing, type SharedValue, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 
+import { sliceIndexAt } from '@/lib/donutHit';
 import { useTheme } from '@/theme/ThemeProvider';
 
 export type DonutSlice = { key: string | number; value: number; color: string };
@@ -14,6 +15,8 @@ type Props = {
   /** Shown in the hole, e.g. the total. */
   children?: ReactNode;
   accessibilityLabel?: string;
+  /** Tap a slice of the ring to get its key. */
+  onPressSlice?: (key: DonutSlice['key']) => void;
 };
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
@@ -23,7 +26,7 @@ const AnimatedCircle = Animated.createAnimatedComponent(Circle);
  * change it sweeps round from 12 o'clock (on the UI thread, so it stays
  * smooth on slow phones).
  */
-export const Donut = memo(function Donut({ slices, size = 232, thickness = 34, children, accessibilityLabel }: Props) {
+export const Donut = memo(function Donut({ slices, size = 232, thickness = 34, children, accessibilityLabel, onPressSlice }: Props) {
   const t = useTheme();
   const r = (size - thickness) / 2;
   const circumference = 2 * Math.PI * r;
@@ -39,9 +42,27 @@ export const Donut = memo(function Donut({ slices, size = 232, thickness = 34, c
     progress.value = withTiming(1, { duration: 750, easing: Easing.out(Easing.cubic) });
   }, [progress, signature]);
 
+  // The touch is measured against the whole chart on screen: locationX/Y would be
+  // relative to whichever inner element was hit (and the ring's SVG is rotated).
+  const box = useRef<ComponentRef<typeof View>>(null);
+  const onPress = (e: GestureResponderEvent) => {
+    const { pageX, pageY } = e.nativeEvent;
+    box.current?.measure((_x, _y, _w, _h, left, top) => {
+      const i = sliceIndexAt(slices.map((s) => s.value), pageX - left - center, pageY - top - center, r, thickness);
+      if (i >= 0) onPressSlice?.(slices[i]!.key);
+    });
+  };
+
   let offset = 0;
   return (
-    <View style={{ width: size, height: size }} accessible accessibilityLabel={accessibilityLabel}>
+    <Pressable
+      ref={box}
+      onPress={onPressSlice ? onPress : undefined}
+      disabled={!onPressSlice}
+      style={{ width: size, height: size }}
+      accessible
+      accessibilityLabel={accessibilityLabel}
+    >
       {/* Rotated so the first slice starts at 12 o'clock. A View transform works the
           same on Android and web (SVG's own rotation prints a warning on web). */}
       <Svg width={size} height={size} style={styles.rotate}>
@@ -66,8 +87,10 @@ export const Donut = memo(function Donut({ slices, size = 232, thickness = 34, c
               return el;
             })}
       </Svg>
-      <View style={[StyleSheet.absoluteFill, styles.hole, { padding: thickness + 8 }]}>{children}</View>
-    </View>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.hole, { padding: thickness + 8 }]}>
+        {children}
+      </View>
+    </Pressable>
   );
 });
 

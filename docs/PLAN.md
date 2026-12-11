@@ -138,6 +138,12 @@ Developer: MERN background, a little React Native.
 - **Recent shows the last 7 days** (today and the 6 days before; for a past month, its last 7 days). No row limit is needed any more, so the old "latest 60 entries" note is gone.
 - **Each day in Recent shows its totals:** "Spent ৳X" in orange and "Balance ৳Y", the balance at the end of that day (loans included, the same figure as the Home Balance on the last day). `closingBalances` works it out from the balance before the 7 days plus each day's net.
 
+### Fourth polish round
+
+- **New logo** (the user's design): `assets/brand/daybook-logo-rounded.svg` (welcome screen, splash, favicon) and `daybook-logo-square.svg` (app icon). The adaptive icon is split into the gradient background and the white wallet mark, drawn at 2/3 size so round and squircle launchers show the whole logo; the monochrome layer gives Android 13+ themed icons. `scripts/render-brand.js` makes the PNGs; they were then re-saved with Pillow (all icons together are about 117 KB). In the app, `Logo.tsx` draws the same shapes with react-native-svg (the clasp hole is an even-odd cut, so no masks are needed).
+- **Name written "DayBook"** everywhere people read it (Home title, welcome, launcher label, messages). The backup file still says `"app": "Daybook"` so older backups keep restoring.
+- **Tap a donut slice** (Home and Statistics) to open that category's detail page, the same as tapping its row. The hole and the grey "other" slice do nothing. Hit-testing is a small pure function (`src/lib/donutHit.ts`) and uses screen coordinates, because the ring's SVG is rotated.
+
 ### Spikes (small experiments in week 1 before committing)
 
 - **S1 — Bottom sheet.** Compare the native `@expo/ui` `ModalBottomSheet` (via its gorhom-compatible wrapper) against `@gorhom/bottom-sheet`. Pass condition: opens in under 150 ms, the keypad/keyboard doesn't push or cover the Save button, and swipe-to-close feels native. Pick the winner.

@@ -73,7 +73,7 @@ export default function Home() {
         {/* The welcome screen shows the name large, so the bar keeps only the menu. */}
         {anyData ? (
           <AppText variant="title" accessibilityRole="header">
-            Day<AppText variant="title" color={t.c.primary}>book</AppText>
+            Day<AppText variant="title" color={t.c.primary}>Book</AppText>
           </AppText>
         ) : (
           <View />
