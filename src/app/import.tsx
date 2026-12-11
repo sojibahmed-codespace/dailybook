@@ -6,8 +6,10 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
+import { ChoiceRow } from '@/components/ChoiceRow';
 import { IconButton } from '@/components/IconButton';
 import { Money } from '@/components/Money';
+import { PillButton } from '@/components/PillButton';
 import { sqlite } from '@/db/client';
 import { expoExecutor } from '@/db/executor';
 import { type ImportMode, type ImportResult, importRows } from '@/db/importBackup';
@@ -265,47 +267,6 @@ function ToggleRow({ title, detail, value, onChange }: { title: string; detail: 
   );
 }
 
-function ChoiceRow({ selected, title, detail, onPress }: { selected: boolean; title: string; detail: string; onPress: () => void }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ checked: selected }}
-      style={[
-        styles.row,
-        { backgroundColor: t.c.surface, borderRadius: t.radius.tile, borderWidth: 2, borderColor: selected ? t.c.primary : 'transparent' },
-      ]}
-    >
-      <MaterialCommunityIcons name={selected ? 'radiobox-marked' : 'radiobox-blank'} size={22} color={selected ? t.c.primary : t.c.textFaint} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <AppText variant="label" style={{ fontWeight: '700' }}>
-          {title}
-        </AppText>
-        <AppText variant="small" color={t.c.textMuted}>
-          {detail}
-        </AppText>
-      </View>
-    </Pressable>
-  );
-}
-
-function PillButton({ label, icon, onPress }: { label: string; icon: keyof typeof MaterialCommunityIcons.glyphMap; onPress: () => void }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      style={[styles.pill, { backgroundColor: t.c.ink, borderRadius: t.radius.pill }]}
-    >
-      <MaterialCommunityIcons name={icon} size={20} color={t.c.onInk} />
-      <AppText variant="label" color={t.c.onInk} style={{ fontWeight: '700' }}>
-        {label}
-      </AppText>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   root: { flex: 1 },
   content: { paddingHorizontal: 20, gap: 16 },
@@ -316,6 +277,5 @@ const styles = StyleSheet.create({
   stat: { alignItems: 'center', minWidth: 64 },
   totals: { flexDirection: 'row', gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14 },
-  pill: { height: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, alignSelf: 'stretch' },
   textBtn: { alignSelf: 'center', padding: 8 },
 });

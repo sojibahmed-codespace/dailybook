@@ -16,12 +16,15 @@ export type Settings = {
   /** Multiplies every font size: 0.9 / 1 / 1.15 / 1.3 */
   textScale: number;
   mainCurrency: string;
+  /** Android folder (content:// uri) the last backup went to; null until one is picked. */
+  backupFolder: string | null;
 };
 
 const DEFAULTS: Settings = {
   themeMode: 'system',
   textScale: 1,
   mainCurrency: DEFAULT_CURRENCY,
+  backupFolder: null,
 };
 
 function parse<K extends keyof Settings>(key: K, raw: string | undefined): Settings[K] {

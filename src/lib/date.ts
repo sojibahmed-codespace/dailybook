@@ -98,3 +98,11 @@ export function monthGrid(year: number, month: number, weekStart: number = WEEK_
 export function weekdayHeaders(weekStart: number = WEEK_START): string[] {
   return Array.from({ length: 7 }, (_, i) => WEEKDAYS_SHORT[(weekStart + i) % 7]!);
 }
+
+/** "Today, 3:42 PM", "Yesterday, 9:05 AM", "Tue, 8 Dec, 11:30 PM" (local time). */
+export function formatMoment(ms: number, now: Date = new Date()): string {
+  const at = new Date(ms);
+  const h = at.getHours();
+  const time = `${h % 12 === 0 ? 12 : h % 12}:${String(at.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  return `${relativeDayLabel(today(at), today(now))}, ${time}`;
+}

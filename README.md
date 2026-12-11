@@ -14,7 +14,7 @@ src/
     _layout.tsx   root: theme, database startup, splash screen
     index.tsx     Home: month switcher, summary, Expenses/Income/Loans, recent entries
     import.tsx    import a CoinPie backup (preview, then Add or Replace)
-    menu.tsx      menu (most items arrive in later phases)
+    menu.tsx      menu
     categories.tsx     category list: reorder, archived ones, restore
     category-edit.tsx  new / edit category: name, colour, icon or emoji, archive or delete
     stats.tsx          Statistics: week / month / year / custom, totals, bars, by category
@@ -22,14 +22,16 @@ src/
     loans/index.tsx    Lend & Borrow: what you'll get / give, open and settled people
     loans/[id].tsx     one person: balance, settle up, part payment, history
     loan-edit.tsx      add / edit a loan record (I gave / I got, person, amount, date, note)
+    settings.tsx       theme, text size, main currency, links to backup and import
+    backup.tsx         back up to a file, restore from one (with Undo), delete all data
     lab.tsx       developer lab for the Phase 0 tests (removed before release)
-  components/     shared UI (AppText, Money, Donut, CategoryIcon, Snackbar, …)
+  components/     shared UI (AppText, Money, Donut, CategoryIcon, Snackbar, PillButton, …)
     entry/        the Add / Edit sheet
     home/         the Home screen's cards
     stats/        bar chart, period picker, trend card (Statistics and category detail)
-  db/             schema, connection, live queries, queries, entries, categories, loans, backup import, seed data
+  db/             schema, connection, live queries, queries, entries, categories, loans, backup + restore, CoinPie import, seed data
     testing/      runs the real queries on Node's SQLite for the tests
-  lib/            pure logic with tests: money, currency, dates, keypad, colour, category icons, periods, CoinPie backups
+  lib/            pure logic with tests: money, currency, dates, keypad, colour, category icons, periods, CoinPie backups, the Daybook backup format
     testing/      a made-up sample backup used by the tests
   storage/        settings (MMKV)
   theme/          colours, spacing, text sizes, ThemeProvider

@@ -13,8 +13,8 @@ const ITEMS: Item[] = [
   { icon: 'shape-outline', label: 'Categories', href: '/categories' },
   { icon: 'chart-box-outline', label: 'Statistics', href: '/stats' },
   { icon: 'account-cash-outline', label: 'Lend & Borrow', href: '/loans' },
-  { icon: 'cog-outline', label: 'Settings' },
-  { icon: 'cloud-upload-outline', label: 'Back up data' },
+  { icon: 'cog-outline', label: 'Settings', href: '/settings' },
+  { icon: 'cloud-upload-outline', label: 'Back up & restore', href: '/backup' },
   { icon: 'tray-arrow-down', label: 'Import CoinPie backup', href: '/import' },
   { icon: 'flask-outline', label: 'Developer lab', href: '/lab' },
 ];

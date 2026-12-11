@@ -108,6 +108,17 @@ Developer: MERN background, a little React Native.
 - Loans still count in Home's balance and never in expenses (tested).
 - Tests: 127 (balances per person and currency, history words and running balance, settle up, undo of delete, the merged Rony).
 
+### Phase 6 results
+
+- **Settings** (Menu → Settings): **Theme** System / Light / Dark, **Text size** Small / Normal / Large / Largest with a live preview row, and **Main currency** (the full list; new entries start in it and Home shows it first; saved amounts keep their own currency). All saved in MMKV, so they apply from the first frame.
+- **Back up & restore** (Menu → Back up & restore, or Settings → Your data):
+  - **Back up now** writes one file, `daybook-backup-YYYY-MM-DD-HHmm.json`, with every category (archived ones too), entry, person and loan record, ids included, plus your settings. On Android you pick a folder the first time (Download is a good choice); Daybook keeps permission for it, so later backups are one tap. "Save to a different folder" changes it. The screen and Settings show the last backup time, and Settings turns it orange after 30 days.
+  - **Restore** reads a file, checks every row first (a damaged file is refused with the reason, and nothing changes), shows what's inside (entries, categories, people, loans, dates, currencies), and asks before replacing. It happens in one transaction, brings back the backup's settings, and offers **Undo**. A CoinPie file is recognised and sent to the CoinPie import.
+  - **Delete all data** (with a confirm step) empties the database, puts the starter categories back, keeps settings, and offers **Undo**.
+- **Done when "Export → wipe → import gives identical data": passed.** A test compares every row of every table, as SQLite stores it, before the backup and after wipe + restore (including an archived category, an emoji category, notes with quotes and emoji, several currencies, a negative date). In the browser with the CoinPie data: back up → delete all → restore gives the same Home and Loans numbers, and a second backup holds exactly the same data as the first.
+- No new native packages: saving uses expo-file-system (already in the app) and Android's own folder picker.
+- Tests: 144.
+
 ### Spikes (small experiments in week 1 before committing)
 
 - **S1 — Bottom sheet.** Compare the native `@expo/ui` `ModalBottomSheet` (via its gorhom-compatible wrapper) against `@gorhom/bottom-sheet`. Pass condition: opens in under 150 ms, the keypad/keyboard doesn't push or cover the Save button, and swipe-to-close feels native. Pick the winner.

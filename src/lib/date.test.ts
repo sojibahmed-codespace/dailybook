@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addMonths, formatDay, formatRange, fromEpochDay, monthRange, relativeDayLabel,
+  addMonths, formatDay, formatMoment, formatRange, fromEpochDay, monthRange, relativeDayLabel,
   toEpochDay, today, weekday, weekRange, yearRange, monthGrid, weekdayHeaders,
 } from './date';
 
@@ -83,5 +83,14 @@ describe('calendar grid (Saturday start)', () => {
   it('has no empty first row when the month starts on a Saturday', () => {
     // 1 August 2026 is a Saturday
     expect(monthGrid(2026, 8)[0]![0]).toBe(toEpochDay(2026, 8, 1));
+  });
+});
+
+describe('formatMoment', () => {
+  const now = new Date(2026, 11, 10, 18, 0);
+  it('says today, yesterday or the day, with a 12-hour time', () => {
+    expect(formatMoment(new Date(2026, 11, 10, 15, 42).getTime(), now)).toBe('Today, 3:42 PM');
+    expect(formatMoment(new Date(2026, 11, 9, 0, 5).getTime(), now)).toBe('Yesterday, 12:05 AM');
+    expect(formatMoment(new Date(2026, 11, 8, 12, 0).getTime(), now)).toBe('Tue, 8 Dec, 12:00 PM');
   });
 });
