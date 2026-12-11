@@ -67,19 +67,23 @@ export default function Home() {
 
   return (
     <View style={[styles.root, { backgroundColor: t.c.bg }]} onLayout={onLayout}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          { paddingTop: insets.top + 12, paddingBottom: insets.bottom + BOTTOM_ACTIONS_HEIGHT + 16 },
-        ]}
-      >
-        <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 8 }]}>
+        {/* The welcome screen shows the name large, so the bar keeps only the menu. */}
+        {anyData ? (
           <AppText variant="title" accessibilityRole="header">
             Day<AppText variant="title" color={t.c.primary}>book</AppText>
           </AppText>
-          <IconButton icon="menu" label="Menu" onPress={() => router.push('/menu')} />
-        </View>
-
+        ) : (
+          <View />
+        )}
+        <IconButton icon="menu" label="Menu" onPress={() => router.push('/menu')} />
+      </View>
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: 4, paddingBottom: insets.bottom + BOTTOM_ACTIONS_HEIGHT + 16 },
+        ]}
+      >
         {!anyData ? (
           <WelcomeCard />
         ) : (

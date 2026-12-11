@@ -119,6 +119,13 @@ Developer: MERN background, a little React Native.
 - No new native packages: saving uses expo-file-system (already in the app) and Android's own folder picker.
 - Tests: 144.
 
+### After Phase 6: polish from the first phone build
+
+- **Fixed headers:** every screen's top bar (back button, title, menu) stays in place while the page scrolls.
+- **Add sheet:** categories are a 4-column grid that scrolls up and down (two rows plus the top of a third show), instead of a sideways strip.
+- **Daybook's own identity:** a logo (orange tile, notebook with a bookmark) used for the app icon, the Android adaptive and themed icons, the splash screen and a new welcome screen. The welcome no longer mentions CoinPie; it has the logo, "Your money, day by day", four short points and a link to restore a Daybook backup. The CoinPie import stays in Menu and Settings.
+- **Smaller and faster:** the icon font went from 1.3 MB (all ~7,000 icons) to 19 KB (the ~140 used), so less to load at every start; the app code went from 5.33 MB to 5.16 MB; bundled assets from 1.4 MB to 140 KB; the launcher icon file from 393 KB to 31 KB. Release builds already use R8 minify, resource shrinking and phone CPUs only.
+
 ### Spikes (small experiments in week 1 before committing)
 
 - **S1 — Bottom sheet.** Compare the native `@expo/ui` `ModalBottomSheet` (via its gorhom-compatible wrapper) against `@gorhom/bottom-sheet`. Pass condition: opens in under 150 ms, the keypad/keyboard doesn't push or cover the Save button, and swipe-to-close feels native. Pick the winner.

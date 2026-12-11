@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import glyphMap from '../../node_modules/@expo/vector-icons/build/vendor/react-native-vector-icons/glyphmaps/MaterialCommunityIcons.json';
+import glyphMap from '@/icons/glyphmap.json';
 import { categoryNameProblem, EMOJI_CHOICES, firstEmoji, ICON_CHOICES, nameKey, searchIcons } from './categoryIcons';
 import { COINPIE_ICONS, FALLBACK_ICON } from './coinpie';
 
 describe('icon choices', () => {
-  it('every icon exists in the icon font', () => {
+  it('every icon is in Daybook\'s icon font (run npm run icons if not)', () => {
     const missing = ICON_CHOICES.map((i) => i.name).filter((n) => !(n in glyphMap));
     expect(missing).toEqual([]);
   });

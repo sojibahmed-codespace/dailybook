@@ -1,6 +1,6 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { AppText } from './AppText';
@@ -18,7 +18,7 @@ export function ChoiceRow({ selected, title, detail, onPress }: { selected: bool
         { backgroundColor: t.c.surface, borderRadius: t.radius.tile, borderWidth: 2, borderColor: selected ? t.c.primary : 'transparent' },
       ]}
     >
-      <MaterialCommunityIcons name={selected ? 'radiobox-marked' : 'radiobox-blank'} size={22} color={selected ? t.c.primary : t.c.textFaint} />
+      <Icon name={selected ? 'radiobox-marked' : 'radiobox-blank'} size={22} color={selected ? t.c.primary : t.c.textFaint} />
       <View style={{ flex: 1, gap: 2 }}>
         <AppText variant="label" style={{ fontWeight: '700' }}>
           {title}

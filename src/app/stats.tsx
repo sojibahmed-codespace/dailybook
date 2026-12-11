@@ -42,14 +42,13 @@ export default function StatsScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: t.c.bg }]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }]}>
-        <View style={styles.header}>
-          <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
-          <AppText variant="heading" accessibilityRole="header">
-            Statistics
-          </AppText>
-        </View>
-
+      <View style={[styles.header, { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 8 }]}>
+        <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
+        <AppText variant="heading" accessibilityRole="header">
+          Statistics
+        </AppText>
+      </View>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: 4, paddingBottom: insets.bottom + 32 }]}>
         <PeriodPicker period={period} onChange={setPeriod} />
         <CurrencyChips currencies={currencies} value={currency} onChange={setCurrency} />
 

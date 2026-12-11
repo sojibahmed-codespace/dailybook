@@ -33,10 +33,23 @@ src/
     testing/      runs the real queries on Node's SQLite for the tests
   lib/            pure logic with tests: money, currency, dates, keypad, colour, category icons, periods, CoinPie backups, the Daybook backup format
     testing/      a made-up sample backup used by the tests
+  icons/          Daybook's icon font: only the icons the app uses (made by `npm run icons`)
   storage/        settings (MMKV)
   theme/          colours, spacing, text sizes, ThemeProvider
   perf/           startup timing
 drizzle/          generated SQL migrations (don't edit by hand)
+scripts/          build-icons.mjs: makes src/icons from the names used in src/
+assets/brand/     the Daybook logo as SVG (app icon, splash and welcome screen use it)
+```
+
+## Icons
+
+Icons come from MaterialCommunityIcons, cut down to the ~140 the app uses
+(1.3 MB font → 19 KB). Using a new icon name gives a TypeScript error until
+you rebuild the font (needs `pip install fonttools` once):
+
+```bash
+npm run icons
 ```
 
 ## Everyday commands

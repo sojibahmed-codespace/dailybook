@@ -1,8 +1,8 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { memo, useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { CategoryBreakdown } from '@/components/CategoryBreakdown';
 import { Money } from '@/components/Money';
@@ -100,7 +100,7 @@ function LoansPanel({ currency }: { currency: string }) {
                 </AppText>
               </View>
               <Money minor={Math.abs(r.balance)} currency={currency} variant="label" color={color} style={styles.bold} />
-              <MaterialCommunityIcons name="chevron-right" size={20} color={t.c.textFaint} />
+              <Icon name="chevron-right" size={20} color={t.c.textFaint} />
             </Pressable>
           );
         })
@@ -113,7 +113,7 @@ function LoansPanel({ currency }: { currency: string }) {
         <AppText variant="label" style={styles.bold}>
           {rows.length === 0 ? 'Lend & Borrow' : 'See everyone'}
         </AppText>
-        <MaterialCommunityIcons name="chevron-right" size={20} color={t.c.text} />
+        <Icon name="chevron-right" size={20} color={t.c.text} />
       </Pressable>
     </View>
   );

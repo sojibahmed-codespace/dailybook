@@ -1,4 +1,3 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Haptics from 'expo-haptics';
 import { memo, useMemo, useRef, useState } from 'react';
 import {
@@ -9,8 +8,9 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { ScrollView } from 'react-native-gesture-handler';
+import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 
+import { Icon, type IconName } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { IconButton } from '@/components/IconButton';
@@ -206,13 +206,13 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
         ) : null}
       </Pressable>
 
-      <CategoryStrip categories={cats} selectedId={categoryId} onSelect={setCategoryId} />
+      <CategoryGrid categories={cats} selectedId={categoryId} onSelect={setCategoryId} />
 
       <View style={styles.chips}>
         {/* Dark when the entry isn't for today, so a back-dated entry stands out. */}
         <Chip icon="calendar-blank-outline" label={relativeDayLabel(day)} active={day !== today()} onPress={chooseDate} />
         <View style={[styles.noteChip, { borderRadius: t.radius.full, backgroundColor: t.c.surface }]}>
-          <MaterialCommunityIcons name="note-text-outline" size={18} color={t.c.textMuted} />
+          <Icon name="note-text-outline" size={18} color={t.c.textMuted} />
           <SheetTextInput
             value={note}
             onChangeText={setNote}
@@ -272,8 +272,15 @@ function TypeSwitch({ value, onChange }: { value: EntryType; onChange: (v: Entry
   );
 }
 
-/** Two rows of categories that scroll sideways when there are more than 8. */
-function CategoryStrip({
+/** How many category rows show before the grid scrolls (the part of a row hints there are more). */
+const VISIBLE_ROWS = 2.35;
+const COLUMNS = 4;
+
+/**
+ * Categories in a grid of 4 columns that scrolls up and down. Shows two rows and
+ * the top of the third when there are more, so it’s clear the grid scrolls.
+ */
+function CategoryGrid({
   categories,
   selectedId,
   onSelect,
@@ -284,26 +291,20 @@ function CategoryStrip({
 }) {
   const t = useTheme();
   const { width } = useWindowDimensions();
-  const scrolls = categories.length > 8;
-  // Show a slice of the next column so it's clear the row scrolls.
-  const colWidth = Math.floor((Math.min(width, 520) - 40) / (scrolls ? 4.4 : 4));
-  // Fill the top row left to right, then the bottom row, like a grid.
-  const count = Math.max(4, Math.ceil(categories.length / 2));
-  const columns: Category[][] = [];
-  for (let i = 0; i < count; i++) {
-    columns.push([categories[i], categories[i + count]].filter((c): c is Category => c !== undefined));
-  }
+  const cellWidth = Math.floor((Math.min(width, 520) - 40 + 8) / COLUMNS);
+  // Fixed row height (icon + ring + label + padding), so the visible area is exact.
+  const rowHeight = 46 + 2 + (t.type('small').lineHeight ?? 18) + 8;
+  const rows = Math.ceil(categories.length / COLUMNS);
+  const scrolls = rows > 2;
 
-  // Bring the selected category into view once, when the sheet opens (an
-  // edited entry's category may be far along the row).
+  // Bring the selected category into view once, when the sheet opens.
   const scroller = useRef<ScrollViewInstance>(null);
   const didScroll = useRef(false);
   const onContentSizeChange = () => {
     if (didScroll.current || !scrolls) return;
     didScroll.current = true;
-    const index = categories.findIndex((c) => c.id === selectedId);
-    const column = index < 0 ? 0 : index % count;
-    if (column > 3) scroller.current?.scrollTo({ x: (column - 3) * colWidth + colWidth * 0.4, animated: false });
+    const row = Math.floor(Math.max(0, categories.findIndex((c) => c.id === selectedId)) / COLUMNS);
+    if (row > 1) scroller.current?.scrollTo({ y: (row - 1) * rowHeight, animated: false });
   };
 
   if (categories.length === 0) {
@@ -314,39 +315,40 @@ function CategoryStrip({
     );
   }
   return (
-    <ScrollView
-      ref={scroller}
-      horizontal
-      showsHorizontalScrollIndicator={false}
+    <BottomSheetScrollView
+      ref={scroller as never}
+      showsVerticalScrollIndicator={scrolls}
       scrollEnabled={scrolls}
+      keyboardShouldPersistTaps="handled"
       onContentSizeChange={onContentSizeChange}
-      style={styles.strip}
+      style={[styles.grid, { maxHeight: scrolls ? rowHeight * VISIBLE_ROWS : undefined }]}
+      contentContainerStyle={styles.gridContent}
     >
-      {columns.map((col, i) => (
-        <View key={col[0]?.id ?? `empty-${i}`} style={{ width: colWidth }}>
-          {col.map((c) => {
-            const selected = c.id === selectedId;
-            return (
-              <Pressable
-                key={c.id}
-                onPress={() => onSelect(c.id)}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                accessibilityLabel={c.name}
-                style={[styles.cat, selected && { backgroundColor: t.c.surfaceSunken, borderRadius: t.radius.tile }]}
-              >
-                <View style={[styles.ring, { borderColor: selected ? c.color : 'transparent', borderRadius: t.radius.tile + 3 }]}>
-                  <CategoryIcon icon={c.icon} isEmoji={c.isEmoji} color={c.color} size={38} />
-                </View>
-                <AppText variant="small" numberOfLines={1} style={selected ? styles.bold : null}>
-                  {c.name}
-                </AppText>
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
-    </ScrollView>
+      {categories.map((c) => {
+        const selected = c.id === selectedId;
+        return (
+          <Pressable
+            key={c.id}
+            onPress={() => onSelect(c.id)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selected }}
+            accessibilityLabel={c.name}
+            style={[
+              styles.cat,
+              { width: cellWidth, height: rowHeight },
+              selected && { backgroundColor: t.c.surfaceSunken, borderRadius: t.radius.tile },
+            ]}
+          >
+            <View style={[styles.ring, { borderColor: selected ? c.color : 'transparent', borderRadius: t.radius.tile + 3 }]}>
+              <CategoryIcon icon={c.icon} isEmoji={c.isEmoji} color={c.color} size={38} />
+            </View>
+            <AppText variant="small" numberOfLines={1} style={selected ? styles.bold : null}>
+              {c.name}
+            </AppText>
+          </Pressable>
+        );
+      })}
+    </BottomSheetScrollView>
   );
 }
 
@@ -358,7 +360,7 @@ function Chip({
   grow,
   onPress,
 }: {
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  icon: IconName;
   label: string;
   active: boolean;
   muted?: boolean;
@@ -376,7 +378,7 @@ function Chip({
         { borderRadius: t.radius.full, backgroundColor: active ? t.c.ink : t.c.surface },
       ]}
     >
-      <MaterialCommunityIcons name={icon} size={18} color={active ? t.c.onInk : t.c.textMuted} />
+      <Icon name={icon} size={18} color={active ? t.c.onInk : t.c.textMuted} />
       <AppText variant="label" numberOfLines={1} style={styles.shrink} color={active ? t.c.onInk : muted ? t.c.textMuted : t.c.text}>
         {label}
       </AppText>
@@ -391,8 +393,9 @@ const styles = StyleSheet.create({
   switchItem: { paddingHorizontal: 18, height: 38, justifyContent: 'center' },
   bold: { fontWeight: '700' },
   amount: { borderWidth: 2, paddingHorizontal: 18, paddingVertical: 8, minHeight: 66, justifyContent: 'center' },
-  strip: { flexGrow: 0, marginHorizontal: -4 },
-  cat: { alignItems: 'center', gap: 2, paddingVertical: 4, marginHorizontal: 2 },
+  grid: { flexGrow: 0, marginHorizontal: -4 },
+  gridContent: { flexDirection: 'row', flexWrap: 'wrap' },
+  cat: { alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2 },
   ring: { borderWidth: 2, padding: 1 },
   chips: { flexDirection: 'row', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38 },

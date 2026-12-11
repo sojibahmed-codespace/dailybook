@@ -1,10 +1,10 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 // The gesture library's Pressable knows when a swipe started, so a swipe never also counts as a tap.
 import { Pressable } from 'react-native-gesture-handler';
 import Swipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 
+import { Icon } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { Money } from '@/components/Money';
@@ -80,7 +80,7 @@ const EntryRow = memo(function EntryRow({ row: r, currency, onEdit }: { row: Row
       onSwipeableOpen={() => removeWithUndo(r.id)}
       renderRightActions={() => (
         <View style={[styles.deleteAction, { backgroundColor: t.c.expense, borderRadius: t.radius.tile }]}>
-          <MaterialCommunityIcons name="trash-can-outline" size={22} color={t.c.onPrimary} />
+          <Icon name="trash-can-outline" size={22} color={t.c.onPrimary} />
           <AppText variant="small" color={t.c.onPrimary} style={styles.bold}>
             Delete
           </AppText>

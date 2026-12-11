@@ -1,7 +1,7 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { memo, useCallback, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { Donut, type DonutSlice } from '@/components/Donut';
@@ -69,7 +69,7 @@ export const CategoryBreakdown = memo(function CategoryBreakdown({ type, currenc
                 </AppText>
               </View>
               <Money minor={r.total} currency={currency} variant="label" style={styles.bold} />
-              {onPressCategory ? <MaterialCommunityIcons name="chevron-right" size={20} color={t.c.textFaint} /> : null}
+              {onPressCategory ? <Icon name="chevron-right" size={20} color={t.c.textFaint} /> : null}
             </>
           );
           return onPressCategory ? (

@@ -1,10 +1,10 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { ChoiceRow } from '@/components/ChoiceRow';
 import { IconButton } from '@/components/IconButton';
@@ -47,14 +47,13 @@ export default function ImportScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: t.c.bg }]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }]}>
-        <View style={styles.header}>
-          <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
-          <AppText variant="heading" accessibilityRole="header">
-            Import CoinPie backup
-          </AppText>
-        </View>
-
+      <View style={[styles.header, { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 8 }]}>
+        <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
+        <AppText variant="heading" accessibilityRole="header">
+          Import CoinPie backup
+        </AppText>
+      </View>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: 4, paddingBottom: insets.bottom + 32 }]}>
         {step.kind === 'pick' ? <PickStep error={step.error} onPick={pick} /> : null}
         {step.kind === 'reading' ? <ActivityIndicator color={t.c.primary} style={{ marginTop: 40 }} /> : null}
         {step.kind === 'preview' ? (
@@ -75,14 +74,14 @@ function PickStep({ error, onPick }: { error?: string; onPick: () => void }) {
   const t = useTheme();
   return (
     <View style={[styles.card, { backgroundColor: t.c.surface, borderRadius: t.radius.card }]}>
-      <MaterialCommunityIcons name="file-upload-outline" size={40} color={t.c.primary} />
+      <Icon name="file-upload-outline" size={40} color={t.c.primary} />
       <AppText>
         In CoinPie, open the menu and choose Back up data. Save the file to your phone, then pick it here. Nothing
         changes until you confirm.
       </AppText>
       {error ? (
         <View style={[styles.error, { backgroundColor: t.c.surfaceSunken, borderRadius: t.radius.tile }]}>
-          <MaterialCommunityIcons name="alert-circle-outline" size={20} color={t.c.expense} />
+          <Icon name="alert-circle-outline" size={20} color={t.c.expense} />
           <AppText variant="label" style={{ flex: 1 }}>
             {error}
           </AppText>
@@ -220,7 +219,7 @@ function DoneStep({ result, mode }: { result: ImportResult; mode: ImportMode }) 
   if (mode === 'merge' && result.duplicatesSkipped) lines.push(`${result.duplicatesSkipped} already here, skipped`);
   return (
     <View style={[styles.card, { backgroundColor: t.c.surface, borderRadius: t.radius.card }]}>
-      <MaterialCommunityIcons name="check-circle" size={44} color={t.c.income} />
+      <Icon name="check-circle" size={44} color={t.c.income} />
       <AppText variant="heading">Import finished</AppText>
       {lines.map((l) => (
         <AppText key={l} color={t.c.textMuted}>

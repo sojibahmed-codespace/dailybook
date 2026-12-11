@@ -1,7 +1,7 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { memo } from 'react';
 import { type StyleProp, Text, type TextStyle } from 'react-native';
 
+import { glyphChar, ICON_FONT_FAMILY, type IconName } from '@/components/Icon';
 import { getCurrency } from '@/lib/currency';
 import { formatMoney, formatMoneyParts } from '@/lib/money';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -12,7 +12,7 @@ import type { TypeVariant } from '@/theme/tokens';
  * on every phone (many system fonts draw ৳ thin or borrow it from another
  * font). Currencies not listed use their text symbol.
  */
-const GLYPHS: Record<string, keyof typeof MaterialCommunityIcons.glyphMap> = {
+const GLYPHS: Record<string, IconName> = {
   BDT: 'currency-bdt',
   USD: 'currency-usd',
   EUR: 'currency-eur',
@@ -64,8 +64,8 @@ export function CurrencySign({ currency, fontSize }: { currency: string; fontSiz
   const glyphName = GLYPHS[currency];
   if (!glyphName) return <>{getCurrency(currency).symbol}</>;
   return (
-    <Text style={{ fontFamily: 'material-community', fontSize: Math.round(fontSize * 0.92), fontWeight: 'normal' }}>
-      {String.fromCodePoint(Number(MaterialCommunityIcons.glyphMap[glyphName]))}
+    <Text style={{ fontFamily: ICON_FONT_FAMILY, fontSize: Math.round(fontSize * 0.92), fontWeight: 'normal' }}>
+      {glyphChar(glyphName)}
     </Text>
   );
 }

@@ -1,7 +1,6 @@
 // Must stay the first import: starts the startup clock (spike S3).
 import { mark } from '@/perf/startup';
 
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import { migrate } from 'drizzle-orm/expo-sqlite/migrator';
 import * as Font from 'expo-font';
@@ -13,6 +12,7 @@ import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AppText } from '@/components/AppText';
+import { Icon } from '@/components/Icon';
 import { SnackbarHost } from '@/components/Snackbar';
 import { db } from '@/db/client';
 import { seedIfEmpty } from '@/db/seed';
@@ -32,7 +32,7 @@ const databaseReady: Promise<void> = Promise.all([
     seedIfEmpty(db);
     mark('database ready');
   }),
-  Font.loadAsync(MaterialCommunityIcons.font).then(() => mark('icon font ready')),
+  Font.loadAsync(Icon.font).then(() => mark('icon font ready')),
 ]).then(() => undefined);
 
 /** Suspends (splash stays visible) until the database is ready. */

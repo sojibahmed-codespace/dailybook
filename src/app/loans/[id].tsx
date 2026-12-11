@@ -1,9 +1,9 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { AccessibilityInfo, KeyboardAvoidingView, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
 import { IconButton } from '@/components/IconButton';
@@ -107,25 +107,24 @@ export default function PersonScreen() {
 
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} style={[styles.root, { backgroundColor: t.c.bg }]}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 110 }]}>
-        <View style={styles.header}>
-          <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
-          <Avatar name={person.name} />
-          <View style={styles.grow}>
-            <AppText variant="heading" accessibilityRole="header" numberOfLines={1}>
-              {person.name}
-            </AppText>
-            {person.phone ? (
-              <Pressable onPress={() => Linking.openURL(`tel:${person.phone}`)} accessibilityRole="link" accessibilityLabel={`Call ${person.phone}`} hitSlop={8}>
-                <AppText variant="small" color={t.c.primary}>
-                  {person.phone}
-                </AppText>
-              </Pressable>
-            ) : null}
-          </View>
-          {!editing ? <IconButton icon="pencil-outline" label={`Edit ${person.name}`} onPress={startEdit} /> : null}
+      <View style={[styles.header, { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 8 }]}>
+        <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
+        <Avatar name={person.name} />
+        <View style={styles.grow}>
+          <AppText variant="heading" accessibilityRole="header" numberOfLines={1}>
+            {person.name}
+          </AppText>
+          {person.phone ? (
+            <Pressable onPress={() => Linking.openURL(`tel:${person.phone}`)} accessibilityRole="link" accessibilityLabel={`Call ${person.phone}`} hitSlop={8}>
+              <AppText variant="small" color={t.c.primary}>
+                {person.phone}
+              </AppText>
+            </Pressable>
+          ) : null}
         </View>
-
+        {!editing ? <IconButton icon="pencil-outline" label={`Edit ${person.name}`} onPress={startEdit} /> : null}
+      </View>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingTop: 4, paddingBottom: insets.bottom + 110 }]}>
         {editing ? (
           <View style={[styles.card, styles.gap, { backgroundColor: t.c.surface, borderRadius: t.radius.card }]}>
             <TextInput
@@ -168,7 +167,7 @@ export default function PersonScreen() {
               </Pressable>
             </View>
             <Pressable onPress={remove} accessibilityRole="button" style={[styles.btn, { borderColor: t.c.expense, borderRadius: t.radius.pill }]}>
-              <MaterialCommunityIcons name="trash-can-outline" size={18} color={t.c.expense} />
+              <Icon name="trash-can-outline" size={18} color={t.c.expense} />
               <AppText variant="label" color={t.c.expense} style={styles.bold}>
                 {history.length ? `Delete ${person.name} and ${history.length === 1 ? '1 record' : `${history.length} records`}` : `Delete ${person.name}`}
               </AppText>
@@ -196,7 +195,7 @@ export default function PersonScreen() {
                     accessibilityHint={`Records ${formatMoney(Math.abs(b.balance), b.currency)} ${b.balance > 0 ? 'paid to you' : 'paid by you'} today`}
                     style={[styles.btn, styles.grow, { backgroundColor: t.c.ink, borderColor: t.c.ink, borderRadius: t.radius.pill }]}
                   >
-                    <MaterialCommunityIcons name="check-all" size={18} color={t.c.onInk} />
+                    <Icon name="check-all" size={18} color={t.c.onInk} />
                     <AppText variant="label" color={t.c.onInk} style={styles.bold}>
                       Settle up
                     </AppText>
@@ -238,7 +237,7 @@ export default function PersonScreen() {
                     style={[styles.record, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.c.border }]}
                   >
                     <View style={[styles.arrow, { backgroundColor: t.c.surfaceSunken }]}>
-                      <MaterialCommunityIcons name={out ? 'arrow-top-right' : 'arrow-bottom-left'} size={20} color={out ? t.c.expense : t.c.income} />
+                      <Icon name={out ? 'arrow-top-right' : 'arrow-bottom-left'} size={20} color={out ? t.c.expense : t.c.income} />
                     </View>
                     <View style={styles.grow}>
                       <AppText variant="label" numberOfLines={1}>
@@ -270,7 +269,7 @@ export default function PersonScreen() {
           accessibilityLabel={`I gave ${person.name} money`}
           style={[styles.action, { backgroundColor: t.c.ink, borderRadius: t.radius.pill }]}
         >
-          <MaterialCommunityIcons name="arrow-top-right" size={20} color={t.c.onInk} />
+          <Icon name="arrow-top-right" size={20} color={t.c.onInk} />
           <AppText variant="label" color={t.c.onInk} style={styles.bold}>
             I gave
           </AppText>
@@ -281,7 +280,7 @@ export default function PersonScreen() {
           accessibilityLabel={`I got money from ${person.name}`}
           style={[styles.action, { backgroundColor: t.c.ink, borderRadius: t.radius.pill }]}
         >
-          <MaterialCommunityIcons name="arrow-bottom-left" size={20} color={t.c.onInk} />
+          <Icon name="arrow-bottom-left" size={20} color={t.c.onInk} />
           <AppText variant="label" color={t.c.onInk} style={styles.bold}>
             I got
           </AppText>

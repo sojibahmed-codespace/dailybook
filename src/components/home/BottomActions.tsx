@@ -1,8 +1,8 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -23,7 +23,7 @@ export const BottomActions = memo(function BottomActions({ onIncome, onExpense }
         android_ripple={{ color: t.c.textMuted }}
         style={[styles.btn, { backgroundColor: t.c.ink, borderRadius: t.radius.pill }]}
       >
-        <MaterialCommunityIcons name="plus" size={22} color={t.c.onInk} />
+        <Icon name="plus" size={22} color={t.c.onInk} />
         <AppText variant="heading" color={t.c.onInk}>
           Income
         </AppText>
@@ -35,7 +35,7 @@ export const BottomActions = memo(function BottomActions({ onIncome, onExpense }
         android_ripple={{ color: t.c.onPrimary }}
         style={[styles.btn, { backgroundColor: t.c.primary, borderRadius: t.radius.pill }]}
       >
-        <MaterialCommunityIcons name="minus" size={22} color={t.c.onPrimary} />
+        <Icon name="minus" size={22} color={t.c.onPrimary} />
         <AppText variant="heading" color={t.c.onPrimary}>
           Expenses
         </AppText>

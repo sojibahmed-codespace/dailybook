@@ -1,9 +1,9 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { Tabs } from '@/components/home/Tabs';
@@ -48,25 +48,24 @@ export default function CategoriesScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: t.c.bg }]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 110 }]}>
-        <View style={styles.header}>
-          <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
-          <AppText variant="heading" accessibilityRole="header" style={styles.grow}>
-            Categories
+      <View style={[styles.header, { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 8 }]}>
+        <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
+        <AppText variant="heading" accessibilityRole="header" style={styles.grow}>
+          Categories
+        </AppText>
+        <Pressable
+          onPress={() => setReordering((r) => !r)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: reordering }}
+          style={[styles.reorderBtn, { borderRadius: t.radius.full, backgroundColor: reordering ? t.c.ink : t.c.surface }]}
+        >
+          <Icon name={reordering ? 'check' : 'swap-vertical'} size={18} color={reordering ? t.c.onInk : t.c.text} />
+          <AppText variant="label" color={reordering ? t.c.onInk : t.c.text} style={styles.bold}>
+            {reordering ? 'Done' : 'Reorder'}
           </AppText>
-          <Pressable
-            onPress={() => setReordering((r) => !r)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: reordering }}
-            style={[styles.reorderBtn, { borderRadius: t.radius.full, backgroundColor: reordering ? t.c.ink : t.c.surface }]}
-          >
-            <MaterialCommunityIcons name={reordering ? 'check' : 'swap-vertical'} size={18} color={reordering ? t.c.onInk : t.c.text} />
-            <AppText variant="label" color={reordering ? t.c.onInk : t.c.text} style={styles.bold}>
-              {reordering ? 'Done' : 'Reorder'}
-            </AppText>
-          </Pressable>
-        </View>
-
+        </Pressable>
+      </View>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: 4, paddingBottom: insets.bottom + 110 }]}>
         <Tabs
           tabs={TYPE_TABS}
           value={type}
@@ -127,7 +126,7 @@ export default function CategoriesScreen() {
                 style={[styles.row, divider]}
               >
                 {info}
-                <MaterialCommunityIcons name="chevron-right" size={22} color={t.c.textFaint} />
+                <Icon name="chevron-right" size={22} color={t.c.textFaint} />
               </Pressable>
             );
           })}
@@ -141,11 +140,11 @@ export default function CategoriesScreen() {
               accessibilityState={{ expanded: showArchived }}
               style={styles.archivedHeader}
             >
-              <MaterialCommunityIcons name="archive-outline" size={20} color={t.c.textMuted} />
+              <Icon name="archive-outline" size={20} color={t.c.textMuted} />
               <AppText variant="label" color={t.c.textMuted} style={styles.grow}>
                 Archived ({archived.length})
               </AppText>
-              <MaterialCommunityIcons name={showArchived ? 'chevron-up' : 'chevron-down'} size={22} color={t.c.textMuted} />
+              <Icon name={showArchived ? 'chevron-up' : 'chevron-down'} size={22} color={t.c.textMuted} />
             </Pressable>
             {showArchived ? (
               <View style={[styles.card, { backgroundColor: t.c.surface, borderRadius: t.radius.card }]}>
@@ -195,7 +194,7 @@ export default function CategoriesScreen() {
             accessibilityRole="button"
             style={[styles.addBtn, { backgroundColor: t.c.ink, borderRadius: t.radius.pill }]}
           >
-            <MaterialCommunityIcons name="plus" size={22} color={t.c.onInk} />
+            <Icon name="plus" size={22} color={t.c.onInk} />
             <AppText variant="label" color={t.c.onInk} style={styles.bold}>
               New {type === 'EXPENSE' ? 'expense' : 'income'} category
             </AppText>
