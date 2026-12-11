@@ -55,7 +55,7 @@ export default function BackupScreen() {
           Back up & restore
         </AppText>
       </View>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: 4, paddingBottom: insets.bottom + 50 }]}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: 4, paddingBottom: insets.bottom + 120 }]}>
         <BackupCard />
         <RestoreCard />
         <DeleteCard />

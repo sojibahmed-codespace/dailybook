@@ -3,12 +3,10 @@ import { memo, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
   Pressable,
-  type ScrollViewInstance,
   StyleSheet,
   useWindowDimensions,
   View,
 } from 'react-native';
-import { BottomSheetScrollView } from '@gorhom/bottom-sheet';
 
 import { Icon, type IconName } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
@@ -272,14 +270,9 @@ function TypeSwitch({ value, onChange }: { value: EntryType; onChange: (v: Entry
   );
 }
 
-/** How many category rows show before the grid scrolls (the part of a row hints there are more). */
-const VISIBLE_ROWS = 2.35;
 const COLUMNS = 4;
 
-/**
- * Categories in a grid of 4 columns that scrolls up and down. Shows two rows and
- * the top of the third when there are more, so it’s clear the grid scrolls.
- */
+/** Every category in a grid of 4 columns, as tall as it needs to be. */
 function CategoryGrid({
   categories,
   selectedId,
@@ -292,20 +285,6 @@ function CategoryGrid({
   const t = useTheme();
   const { width } = useWindowDimensions();
   const cellWidth = Math.floor((Math.min(width, 520) - 40 + 8) / COLUMNS);
-  // Fixed row height (icon + ring + label + padding), so the visible area is exact.
-  const rowHeight = 46 + 2 + (t.type('small').lineHeight ?? 18) + 8;
-  const rows = Math.ceil(categories.length / COLUMNS);
-  const scrolls = rows > 2;
-
-  // Bring the selected category into view once, when the sheet opens.
-  const scroller = useRef<ScrollViewInstance>(null);
-  const didScroll = useRef(false);
-  const onContentSizeChange = () => {
-    if (didScroll.current || !scrolls) return;
-    didScroll.current = true;
-    const row = Math.floor(Math.max(0, categories.findIndex((c) => c.id === selectedId)) / COLUMNS);
-    if (row > 1) scroller.current?.scrollTo({ y: (row - 1) * rowHeight, animated: false });
-  };
 
   if (categories.length === 0) {
     return (
@@ -315,15 +294,7 @@ function CategoryGrid({
     );
   }
   return (
-    <BottomSheetScrollView
-      ref={scroller as never}
-      showsVerticalScrollIndicator={scrolls}
-      scrollEnabled={scrolls}
-      keyboardShouldPersistTaps="handled"
-      onContentSizeChange={onContentSizeChange}
-      style={[styles.grid, { maxHeight: scrolls ? rowHeight * VISIBLE_ROWS : undefined }]}
-      contentContainerStyle={styles.gridContent}
-    >
+    <View style={styles.grid} accessibilityRole="radiogroup">
       {categories.map((c) => {
         const selected = c.id === selectedId;
         return (
@@ -333,11 +304,7 @@ function CategoryGrid({
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}
             accessibilityLabel={c.name}
-            style={[
-              styles.cat,
-              { width: cellWidth, height: rowHeight },
-              selected && { backgroundColor: t.c.surfaceSunken, borderRadius: t.radius.tile },
-            ]}
+            style={[styles.cat, { width: cellWidth }, selected && { backgroundColor: t.c.surfaceSunken, borderRadius: t.radius.tile }]}
           >
             <View style={[styles.ring, { borderColor: selected ? c.color : 'transparent', borderRadius: t.radius.tile + 3 }]}>
               <CategoryIcon icon={c.icon} isEmoji={c.isEmoji} color={c.color} size={38} />
@@ -348,7 +315,7 @@ function CategoryGrid({
           </Pressable>
         );
       })}
-    </BottomSheetScrollView>
+    </View>
   );
 }
 
@@ -393,9 +360,8 @@ const styles = StyleSheet.create({
   switchItem: { paddingHorizontal: 18, height: 38, justifyContent: 'center' },
   bold: { fontWeight: '700' },
   amount: { borderWidth: 2, paddingHorizontal: 18, paddingVertical: 8, minHeight: 66, justifyContent: 'center' },
-  grid: { flexGrow: 0, marginHorizontal: -4 },
-  gridContent: { flexDirection: 'row', flexWrap: 'wrap' },
-  cat: { alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
+  cat: { alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2, paddingVertical: 4 },
   ring: { borderWidth: 2, padding: 1 },
   chips: { flexDirection: 'row', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38 },

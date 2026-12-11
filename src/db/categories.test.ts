@@ -107,7 +107,7 @@ describe('archive, restore, delete', () => {
     expect(lists.archived).toMatchObject([{ id: 2, name: 'Transport', archivedAt: 99, entryCount: 1 }]);
 
     const range = monthRange(2026, 12);
-    expect(q.recentEntries('BDT', range)).toMatchObject([{ categoryName: 'Transport', icon: 'bus', color: '#2F80ED' }]);
+    expect(q.recentEntries('BDT', day)).toMatchObject([{ categoryName: 'Transport', icon: 'bus', color: '#2F80ED' }]);
     expect(q.totalsByCategory('EXPENSE', 'BDT', range)).toMatchObject([{ name: 'Transport', total: 12000 }]);
     expect(q.periodSummary('BDT', range).expense).toBe(12000);
   });

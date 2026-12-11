@@ -77,10 +77,41 @@ describe('periodSummary', () => {
 });
 
 describe('recentEntries', () => {
-  it('lists newest first with category details', () => {
-    const rows = q.recentEntries('BDT', monthRange(2026, 12));
-    expect(rows.map((r) => r.amount)).toEqual([2200000, 47000, 11000, 2000, 5000]);
+  it('lists the 7 days ending on a day, newest first, with category details', () => {
+    const rows = q.recentEntries('BDT', d(8));
+    // 8 Dec back to 2 Dec: 1 Dec is the eighth day, so it is left out.
+    expect(rows.map((r) => r.amount)).toEqual([2200000, 47000, 11000, 2000]);
     expect(rows[1]).toMatchObject({ categoryName: 'Food', type: 'EXPENSE', note: 'Lunch' });
+  });
+  it('crosses into the previous month', () => {
+    expect(q.recentEntries('BDT', d(2)).map((r) => r.amount)).toEqual([2000, 5000, 7000]);
+  });
+});
+
+describe('closingBalances', () => {
+  it('runs the balance day by day, loans included, and ends at the month balance', () => {
+    const before = 100000 - 7000 - 300000; // November
+    const b = q.closingBalances('BDT', monthRange(2026, 12));
+    expect(b.get(d(1))).toBe(before - 5000 - 1000);
+    expect(b.get(d(2))).toBe(before - 5000 - 1000 - 2000 + 1000);
+    expect(b.has(d(3))).toBe(false);
+    expect(b.get(d(10))).toBe(q.periodSummary('BDT', monthRange(2026, 12)).balance);
+  });
+});
+
+describe('dayStats', () => {
+  it("sums one day and averages the week before's spending", () => {
+    expect(q.dayStats('BDT', d(8))).toEqual({
+      expense: 47000,
+      income: 2200000,
+      count: 2,
+      // 1–7 Dec: 11000 + 5000 + 2000
+      weekAverage: Math.round(18000 / 7),
+    });
+  });
+  it('is zero for an empty day and keeps currencies apart', () => {
+    expect(q.dayStats('BDT', d(20))).toEqual({ expense: 0, income: 0, count: 0, weekAverage: 0 });
+    expect(q.dayStats('USD', d(8))).toMatchObject({ expense: 999, count: 1 });
   });
 });
 

@@ -119,7 +119,7 @@ export default function CategoriesScreen() {
             return (
               <Pressable
                 key={c.id}
-                onPress={() => router.push({ pathname: '/category-edit', params: { id: String(c.id) } })}
+                onPress={() => router.push({ pathname: '/category/[id]', params: { id: String(c.id) } })}
                 accessibilityRole="button"
                 accessibilityLabel={`${c.name}, ${entriesLabel(c.entryCount)}`}
                 android_ripple={{ color: t.c.border }}
@@ -158,7 +158,7 @@ export default function CategoriesScreen() {
                     </View>
                     <Pressable
                       style={styles.grow}
-                      onPress={() => router.push({ pathname: '/category-edit', params: { id: String(c.id) } })}
+                      onPress={() => router.push({ pathname: '/category/[id]', params: { id: String(c.id) } })}
                       accessibilityRole="button"
                       accessibilityLabel={`${c.name}, archived, ${entriesLabel(c.entryCount)}`}
                     >

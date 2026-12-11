@@ -11,65 +11,99 @@ import { Money } from '@/components/Money';
 import { showSnackbar } from '@/components/Snackbar';
 import { deleteEntry, restoreEntry } from '@/db/entries';
 import { useLiveQuery } from '@/db/live';
-import { recentEntries } from '@/db/queries';
-import { type DayRange, relativeDayLabel, today } from '@/lib/date';
+import { closingBalances, RECENT_DAYS, recentEntries } from '@/db/queries';
+import { relativeDayLabel } from '@/lib/date';
 import { useTheme } from '@/theme/ThemeProvider';
 
-type Props = { currency: string; range: DayRange; onEdit: (id: number) => void };
+/** `end`: the last day shown (today, or the last day of a past month being viewed). */
+type Props = {
+  currency: string;
+  end: number;
+  today: number;
+  onEdit: (id: number) => void;
+};
 
 type Row = ReturnType<typeof recentEntries>[number];
+type Day = { day: number; spent: number; items: Row[] };
 
 function removeWithUndo(id: number) {
   const removed = deleteEntry(id);
-  if (removed) showSnackbar('Entry deleted', { label: 'Undo', onPress: () => restoreEntry(removed) });
+  if (removed)
+    showSnackbar('Entry deleted', {
+      label: 'Undo',
+      onPress: () => restoreEntry(removed),
+    });
 }
 
-/** Latest entries of the month, grouped by day, with each day's net total. Tap to edit, swipe left to delete. */
-export const RecentList = memo(function RecentList({ currency, range, onEdit }: Props) {
+/** The last 7 days' entries, grouped by day, each day with what was spent and the balance at its end. Tap to edit, swipe left to delete. */
+export const RecentList = memo(function RecentList({ currency, end, today, onEdit }: Props) {
   const t = useTheme();
-  const load = useCallback(() => recentEntries(currency, range, 60), [currency, range]);
+  const load = useCallback(() => recentEntries(currency, end), [currency, end]);
   const rows = useLiveQuery(['entries', 'categories'], load);
+  const loadBalances = useCallback(() => closingBalances(currency, { start: end - RECENT_DAYS + 1, end }), [currency, end]);
+  const balances = useLiveQuery(['entries', 'categories', 'loan_entries'], loadBalances);
 
   const days = useMemo(() => {
-    const groups: { day: number; net: number; items: typeof rows }[] = [];
+    const groups: Day[] = [];
     for (const r of rows) {
       let g = groups.at(-1);
-      if (!g || g.day !== r.epochDay) groups.push((g = { day: r.epochDay, net: 0, items: [] }));
+      if (!g || g.day !== r.epochDay) groups.push((g = { day: r.epochDay, spent: 0, items: [] }));
       g.items.push(r);
-      g.net += r.type === 'INCOME' ? r.amount : -r.amount;
+      if (r.type === 'EXPENSE') g.spent += r.amount;
     }
     return groups;
   }, [rows]);
 
   if (rows.length === 0) return null;
-  const now = today();
 
   return (
     <View style={styles.wrap}>
-      <AppText variant="heading">Recent</AppText>
+      <View style={styles.title}>
+        <AppText variant="heading">Recent</AppText>
+        <AppText variant="small" color={t.c.textMuted}>
+          Last {RECENT_DAYS} days
+        </AppText>
+      </View>
       {days.map((g) => (
         <View key={g.day} style={[styles.card, { backgroundColor: t.c.surface, borderRadius: t.radius.card }]}>
-          <View style={styles.dayRow}>
-            <AppText variant="label" color={t.c.textMuted}>
-              {relativeDayLabel(g.day, now)}
+          <View style={[styles.dayRow, { borderBottomColor: t.c.border }]}>
+            <AppText variant="label" style={styles.grow}>
+              {relativeDayLabel(g.day, today)}
             </AppText>
-            <Money minor={g.net} currency={currency} variant="small" sign="always" color={t.c.textMuted} />
+            <View style={styles.dayTotals}>
+              <AppText variant="small" color={t.c.textMuted}>
+                Spent <Money minor={g.spent} currency={currency} variant="small" color={t.c.expense} style={styles.bold} />
+              </AppText>
+              <AppText variant="small" color={t.c.textMuted}>
+                Balance{' '}
+                <Money
+                  minor={balances.get(g.day) ?? 0}
+                  currency={currency}
+                  variant="small"
+                  color={t.c.text}
+                  style={styles.bold}
+                />
+              </AppText>
+            </View>
           </View>
           {g.items.map((r) => (
             <EntryRow key={r.id} row={r} currency={currency} onEdit={onEdit} />
           ))}
         </View>
       ))}
-      {rows.length === 60 ? (
-        <AppText variant="small" color={t.c.textMuted} style={styles.center}>
-          Showing the latest 60 entries of this month.
-        </AppText>
-      ) : null}
     </View>
   );
 });
 
-const EntryRow = memo(function EntryRow({ row: r, currency, onEdit }: { row: Row; currency: string; onEdit: (id: number) => void }) {
+const EntryRow = memo(function EntryRow({
+  row: r,
+  currency,
+  onEdit,
+}: {
+  row: Row;
+  currency: string;
+  onEdit: (id: number) => void;
+}) {
   const t = useTheme();
   const income = r.type === 'INCOME';
   return (
@@ -125,10 +159,33 @@ const EntryRow = memo(function EntryRow({ row: r, currency, onEdit }: { row: Row
 const styles = StyleSheet.create({
   wrap: { gap: 10 },
   card: { padding: 16, gap: 6, overflow: 'hidden' },
-  dayRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
-  deleteAction: { width: 96, marginLeft: 8, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  title: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+  },
+  dayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingBottom: 8,
+    marginBottom: 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  dayTotals: { alignItems: 'flex-end' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 4,
+  },
+  deleteAction: {
+    width: 96,
+    marginLeft: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
   grow: { flex: 1 },
   bold: { fontWeight: '700' },
-  center: { textAlign: 'center' },
 });
