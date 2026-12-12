@@ -11,7 +11,7 @@ Developer: MERN background, a little React Native.
 "Fast" and "good UI" only help if we can measure them. These are our **targets**, to be checked on a release build on the test phone: **Vivo Y11 (2019)** — Snapdragon 439, 3 GB RAM, Android 9, 720p screen. That is a slow phone, which makes it the right one to test on: if it's smooth there, it's smooth everywhere. These are goals, not promises. Spike S3 measures an empty app on this phone first, and if the 1.0 s start target turns out to be impossible even for an empty app, we adjust that one number.
 
 | Metric | Target | How we measure |
-|---|---|---|
+| --- | --- | --- |
 | Cold start to a usable Home screen | under 1.0 s | `adb shell am start -W`, plus a timestamp when the first screen draws |
 | Tap "– Expenses" → sheet open with amount ready to type | under 150 ms, no dropped frames | Perf Monitor / screen recording |
 | Tap Save → Home totals and chart updated | under 100 ms | Timestamp log |
@@ -26,7 +26,7 @@ Developer: MERN background, a little React Native.
 ## 2. Stack (checked against current releases)
 
 | Layer | Choice | Notes |
-|---|---|---|
+| --- | --- | --- |
 | Framework | **Expo SDK 58** (React Native 0.88, New Architecture, Hermes) | Latest stable, released 15 Oct 2026. Hermes compiles JS to bytecode ahead of time, which speeds startup and saves memory on low-end Android. |
 | Language | TypeScript (strict) | |
 | Navigation | **Expo Router** | File-based, like Next.js. Since SDK 56 it no longer depends on React Navigation. |
@@ -149,12 +149,14 @@ Developer: MERN background, a little React Native.
 **Idea.** Every place money sits is an **account** (Cash, bKash, Nagad, Bank, Card…). Every income, expense and loan record belongs to one account. Moving your own money between accounts (cash-in, cash-out, ATM) is a **transfer**: not income, not expense, so statistics stay right. Account balances are computed, never stored, and **all accounts add up to the Home Balance**.
 
 **Decisions (agreed 12 Dec 2026)**
+
 1. A transfer fee (e.g. bKash cash-out charge) is saved as a normal **expense** from the source account, in a "Fees & charges" category, linked to the transfer (editing/deleting the transfer updates/removes it).
 2. **Set balance** corrections change the balance but are **not** income or expense.
 3. The Add sheet starts on the **last-used account**; the chip row is hidden while there is only one account.
 4. Accounts have **no currency of their own**: balances are per currency, like everything else (the Home currency switcher keeps working). Transfers stay within one currency.
 
 **Data**
+
 - `accounts`: id, name, kind (CASH / MOBILE / BANK / OTHER), icon, color, position, archivedAt, createdAt. Account 1 is Cash, made by the migration; it can be renamed but not deleted.
 - `transfers`: id, fromAccountId, toAccountId, amount, currency, epochDay, note, feeEntryId (→ entries, set to null if that entry is deleted), createdAt, updatedAt.
 - `adjustments`: id, accountId, amount (signed, never 0), currency, epochDay, note, createdAt. Starting balances and "Set balance" corrections.
@@ -164,6 +166,7 @@ Developer: MERN background, a little React Native.
 - Backup format 2 adds accounts, transfers, adjustments and accountId on entries/loans. Format-1 files and CoinPie imports go into Cash.
 
 **Screens**
+
 - Add sheet and loan form: account chips under the amount (last used first; hidden with one account).
 - Home: "Where your money is" card after the summary (balances at the end of the viewed month, so they add up to its Balance) with a Transfer button; tap an account for its page.
 - Account page: balance, money in/out for the period, history including transfers, **Set balance**.
@@ -176,6 +179,7 @@ Developer: MERN background, a little React Native.
 **Cost.** No new libraries; ~4 more glyphs in the icon font. The balance query is indexed and runs only on Home and the account page.
 
 **Steps** (the app works after each)
+
 1. ✅ Data (done 12 Dec 2026): schema + migration, accounts/transfers/adjustments writers, balance queries + tests, backup v2 (v1 still restores), importer and wipe aware of the new tables.
    - Migration `0001_accounts` **rebuilds** `entries` and `loan_entries` (keeping ids and the id counter) instead of `ALTER TABLE … ADD`: SQLite refuses to add a column with REFERENCES and a default while foreign keys are on, and the app turns them on before migrating. A test runs it the phone's way (foreign keys on, one transaction) on a pre-accounts database, and a browser check upgraded real data from version 6f.
    - Code: `src/db/accounts.ts` (writers), `accountBalances()` in `src/db/queries.ts`, tests in `src/db/accounts.test.ts`. Home's summary shows "Balance corrections this month" when there are any.
@@ -213,6 +217,7 @@ Developer: MERN background, a little React Native.
 ## 3. How we make it fast
 
 ### 3.1 Startup
+
 1. **Keep the first screen small.** Home loads only the summary card, the donut and the category list. Statistics, Categories, Loans, Settings and the emoji grid load the first time you open them.
 2. **Read settings synchronously** from MMKV, so the theme is correct on the first frame.
 3. **Hide the splash screen only when Home has real data.** No loading spinner flashing in between.
@@ -220,6 +225,7 @@ Developer: MERN background, a little React Native.
 5. **No network calls at all.** The app is fully offline.
 
 ### 3.2 Data
+
 - **All totals are calculated in SQL** with `SUM … GROUP BY`, never by loading every row into JavaScript.
 - **Indexes:** `entries(epoch_day)`, `entries(category_id, epoch_day)`, `loan_entries(person_id)`.
 - **Money is whole numbers in paisa** (the same as the backup). Never floating-point.
@@ -228,6 +234,7 @@ Developer: MERN background, a little React Native.
 - Write helper functions: `monthRange(y, m)`, `weekRange(day)` (weeks run **Saturday → Friday**; day of week = `(epochDay + 4) % 7`, where 0 = Sunday and 6 = Saturday) and `formatMoney(minor, currency)`, all covered by tests.
 
 ### 3.3 Rendering
+
 - Each screen subscribes to **one or two queries**, and we pass simple values down to child components.
 - Wrap list rows and the donut in `React.memo`. The donut redraws only when its slices change.
 - FlashList for any list that can grow (transactions, loans). Use plain views for short fixed lists like the top 5 categories.
@@ -235,6 +242,7 @@ Developer: MERN background, a little React Native.
 - Animate only `transform` and `opacity`, on the UI thread with Reanimated.
 
 ### 3.4 Size
+
 - AAB for the Play Store; per-CPU APKs for testing.
 - Turn on R8 / resource shrinking in release builds.
 - Check what takes space with Android Studio's APK Analyzer after each phase. If something unexpected adds over 1 MB, investigate it.
@@ -244,8 +252,9 @@ Developer: MERN background, a little React Native.
 ## 4. UI and design system
 
 ### 4.1 Visual language (taken from the reference)
+
 | Token | Light | Dark |
-|---|---|---|
+| --- | --- | --- |
 | `bg` | `#F6F1EA` (cream) | `#121110` |
 | `surface` (cards) | `#FFFCF8` | `#1C1A18` |
 | `text` | `#141210` | `#F4EFE8` |
@@ -263,12 +272,14 @@ Developer: MERN background, a little React Native.
 - No "wallpaper colours" (Material You) option: it needs Android 12+, and the test phone runs Android 9. Our own orange theme is used everywhere.
 
 ### 4.2 Motion
+
 - The sheet slides up, about 250 ms with a spring.
 - The donut sweeps in once when the screen first opens, about 400 ms. **Not** on every month change; it just morphs to the new values.
 - A light vibration (haptic) on Save, and on reaching the end of a swipe.
 - Respect the phone's **Reduce motion** setting: turn off sweeps and springs.
 
 ### 4.3 Accessibility and text size
+
 - The **Text size** setting scales one base number that all type sizes come from (Small 0.9× / Default / Large 1.15× / Huge 1.3×). Layouts must still work at 1.3×, so long amounts drop to a second line instead of being cut off.
 - Every icon button gets an `accessibilityLabel`. The donut gets a spoken summary ("Food 49 percent, ৳1,055…").
 - Contrast: body text at least 4.5:1 against its background. Check muted grey on cream; it's the riskiest pair.
@@ -278,14 +289,16 @@ Developer: MERN background, a little React Native.
 ## 5. UX: what we keep from the reference, and what we improve
 
 ### Keep
+
 - The two big **+ Income / – Expenses** buttons fixed at the bottom of Home.
 - The month overview card (Income / Expense / Balance) and the "carried over" line.
 - Donut + category list, with tabs for Expenses / Income / Loans.
 - A category grid with icons in the Add sheet; icon *or* emoji plus colour for new categories.
 
 ### Improve (found in the screenshots and backup data)
+
 | Problem in the reference | Our fix |
-|---|---|
+| --- | --- |
 | Amount uses the system keyboard | Kept the phone keyboard (your choice), but it opens straight away and its ✓ key saves |
 | Category has to be picked every time | Pre-select the **last-used** category; show the most-used 8 first |
 | No way to fix a mistake quickly | After saving, show "Saved ৳120 Food · **Undo**" for 4 s |
@@ -301,6 +314,7 @@ Developer: MERN background, a little React Native.
 | Notes are rarely used (2 of 113 entries in the backup) | Keep notes optional and small; suggest recent notes as you type |
 
 ### Navigation map
+
 ```
 Home (index)
  ├─ Add / Edit sheet (expense | income)       ← from bottom buttons or tapping a row
@@ -310,6 +324,7 @@ Home (index)
  ├─ Lend & Borrow    /loans → /loans/[personId] (history + "Record repayment")
  └─ Settings         /settings (Currency, Theme, Text size, Week starts on, Backup, Restore)
 ```
+
 Use the same side menu (drawer) as the reference. Home is the place you always come back to.
 
 ---
@@ -324,11 +339,13 @@ people       (id, name, phone?, createdAt)
 loanEntries  (id, personId, dir: 'GAVE'|'GOT', amount /*minor units*/, currency, epochDay, note?, createdAt)
 meta         (key, value)                       -- schema version, import history
 ```
+
 - Income or expense comes from the category (as in the backup), so it's never stored twice.
 - Person balance = Σ GAVE − Σ GOT. Positive means "owes you", negative means "you owe".
 - **Loans count in the balance** (your decision). Balance = income − expenses − money lent + money paid back to you. Borrowing works the other way: money you borrow raises the balance, and repaying it lowers it. The carry-over from last month uses the same formula. Loans are still **not** expenses, so they never appear in the expense donut or percentages. The Balance card shows a small line underneath, e.g. "Includes ৳60 lent this month", so the number never looks wrong.
 
 ### Several currencies
+
 - Each entry and loan record stores its own **currency code** (ISO, e.g. `BDT`, `USD`, `INR`). Amounts are whole numbers in that currency's smallest unit, using a built-in table of decimals (BDT/USD = 2, JPY = 0).
 - Settings has a **main currency** (default ৳ BDT). The Add sheet uses the main currency, with a small currency chip next to the amount to change it for one entry. It remembers the last one used.
 - **Totals never mix currencies.** Home and Statistics show one currency at a time. If you have entries in more than one, a currency switcher appears at the top (৳ BDT · $ USD). People who only use one currency never see it.
@@ -336,8 +353,9 @@ meta         (key, value)                       -- schema version, import histor
 - Converting everything into one total needs exchange rates, which means internet or typing rates by hand. That's **left out of version 1**; we can add manual rates later if you want a combined total.
 
 ### Importing the CoinPie v2 backup
+
 | Backup | Ours | Change needed |
-|---|---|---|
+| --- | --- | --- |
 | `categories[].color` (Android colour number, e.g. 4294924831) | `#FF5A1F` | Convert: `'#' + (n & 0xFFFFFF).toString(16).padStart(6,'0')` |
 | `categories[].icon` (`restaurant`, `bus`, …) | MaterialCommunityIcons name | A lookup table (`restaurant→silverware-fork-knife`, `bus→bus`, …); unknown names get a default icon |
 | `categories[].emoji` (true/false) | `isEmoji` | Rename |
@@ -354,7 +372,7 @@ Our export uses the same format with `"app": "<our app>"`, so a backup always wo
 ## 7. Build phases
 
 | Phase | What we build | Done when |
-|---|---|---|
+| --- | --- | --- |
 | **0. Foundation** | Expo SDK 58 project, theme tokens, Drizzle schema + migrations, money/date helpers with tests, spikes S1–S3 | Spikes decided; helpers 100% tested; empty release build measured |
 | **1. Import + Home** | Backup importer with preview; Home with period switcher, summary card, carry-over, donut, category list, recent list | Your real backup shows correct totals (checked by hand against the backup) |
 | **2. Add / Edit** | Sheet with the phone's number keyboard, last-used category, date change, note, Undo, edit and swipe-delete | Adding an expense takes 3 taps; meets the 150 ms / 100 ms targets |
@@ -369,7 +387,7 @@ Our export uses the same format with `"app": "<our app>"`, so a backup always wo
 ## 8. Decisions (answered 10 Dec 2026)
 
 | Question | Answer | Effect on the plan |
-|---|---|---|
+| --- | --- | --- |
 | Platforms | **Android only** | No iOS testing. Android-only native modules are fine to use. |
 | App name | Not chosen yet; shortlist below | — |
 | Loans in balance | **Yes** | See section 6: balance includes lending and borrowing. Loans stay out of the expense chart. |
@@ -378,10 +396,11 @@ Our export uses the same format with `"app": "<our app>"`, so a backup always wo
 | Test phone | **Vivo Y11 (2019)** — Snapdragon 439, 3 GB RAM, Android 9 | Above the minimum (Expo SDK 57 needs Android 7+; confirm SDK 58 in Phase 0). No Material You. A slow phone, so every speed target gets tested on it. |
 
 ### App name shortlist
+
 Before choosing, search the Play Store for the name to make sure no existing app uses it.
 
 | Name | Meaning / feel |
-|---|---|
+| --- | --- |
 | **Kori** (কড়ি) — *my pick* | The cowrie shell, used as money in old Bengal. Short, unusual, not tied to one currency, and easy to draw as a logo (an orange cowrie shell). |
 | **Hisab** (হিসাব) | "Account / reckoning" — the word people already use ("hisab rakha"). Very clear, but probably used by other apps already. |
 | **Hisabi** | A friendlier version of Hisab ("someone who keeps good accounts"). Less likely to be taken. |
@@ -392,6 +411,7 @@ Before choosing, search the Play Store for the name to make sure no existing app
 Avoid anything close to **Khata** (Khatabook is a large existing brand) and anything with **"Coin"** or **"Pie"** (too close to CoinPie).
 
 ## Sources
+
 - [Expo SDK 58 changelog](https://expo.dev/changelog/sdk-58)
 - [Expo SDK 56 changelog](https://expo.dev/changelog/sdk-56) / [Expo UI stable announcement](https://expo.dev/blog/expo-ui-stable-sdk-56)
 - [Expo UI — Jetpack Compose components](https://docs.expo.dev/versions/v58.0.0/sdk/ui/jetpack-compose/) · [Bottom sheet](https://docs.expo.dev/versions/v58.0.0/sdk/ui/jetpack-compose/bottomsheet/) · [Gorhom-compatible bottom sheet](https://docs.expo.dev/versions/latest/sdk/ui/drop-in-replacements/bottomsheet/) · [Material colours](https://docs.expo.dev/versions/v58.0.0/sdk/ui/jetpack-compose/colors/)
