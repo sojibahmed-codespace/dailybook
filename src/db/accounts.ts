@@ -3,7 +3,7 @@ import { and, asc, desc, eq, isNull, max, sql } from 'drizzle-orm';
 import { nameKey } from '@/lib/categoryIcons';
 
 import { db } from './client';
-import { accountBalances } from './queries';
+import { accountBalance } from './queries';
 import {
   type Account,
   type AccountKind,
@@ -54,6 +54,10 @@ function assertNameFree(q: Q, name: string, exceptId?: number) {
 
 function getAccount(q: Q, id: number): Account | undefined {
   return q.select().from(accounts).where(eq(accounts.id, id)).get();
+}
+
+export function findAccount(id: number): Account | undefined {
+  return getAccount(db, id);
 }
 
 export function createAccount(input: AccountInput, now: number = Date.now()): number {
@@ -336,7 +340,7 @@ export function setBalance(
 ): Adjustment | null {
   if (!Number.isSafeInteger(target)) throw new AccountError('Type the amount the account holds.');
   assertAccount(accountId);
-  const current = accountBalances(currency, epochDay).find((a) => a.id === accountId)?.balance ?? 0;
+  const current = accountBalance(accountId, currency, epochDay);
   const diff = target - current;
   if (diff === 0) return null;
   return db.insert(adjustments).values({ accountId, amount: diff, currency, epochDay, note: null, createdAt: now }).returning().get();

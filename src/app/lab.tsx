@@ -4,12 +4,13 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
-import { createAccount, listActiveAccounts } from '@/db/accounts';
+import { addTransfer, createAccount, listActiveAccounts } from '@/db/accounts';
 import { useLiveQuery } from '@/db/live';
 import { deleteTestEntries, entryCount, insertTestEntries, totalsByCategory } from '@/db/queries';
+import { getCurrency } from '@/lib/currency';
 import { monthRange, today } from '@/lib/date';
 import { getStartupReport } from '@/perf/startup';
-import { type ThemeMode, useSetting } from '@/storage/settings';
+import { getSetting, type ThemeMode, useSetting } from '@/storage/settings';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /**
@@ -47,6 +48,25 @@ const SAMPLE_ACCOUNTS = [
 ] as const;
 
 /** Lets the account chips be tried before the Accounts screen is built (Phase 7, step 5). */
+/** A transfer in the main currency today, until the transfer sheet exists (step 4). */
+function sampleTransfer() {
+  const byName = new Map(listActiveAccounts().map((a) => [a.name, a.id]));
+  const from = byName.get('Bank');
+  const to = byName.get('bKash');
+  if (from === undefined || to === undefined) return;
+  const currency = getSetting('mainCurrency');
+  const { decimals } = getCurrency(currency);
+  addTransfer({
+    fromAccountId: from,
+    toAccountId: to,
+    amount: 1000 * 10 ** decimals,
+    currency,
+    epochDay: today(),
+    note: 'Lab sample',
+    fee: Math.round(18.5 * 10 ** decimals),
+  });
+}
+
 function AccountsSection() {
   const t = useTheme();
   const names = useLiveQuery(['accounts'], () => listActiveAccounts().map((a) => a.name)).join(', ');
@@ -60,9 +80,10 @@ function AccountsSection() {
           disabled={missing.length === 0}
           onPress={() => missing.forEach((a) => createAccount({ ...a }))}
         />
+        <Button label="Move 1,000 Bank → bKash (fee 18.50)" disabled={missing.length > 0} onPress={sampleTransfer} />
       </View>
       <AppText variant="small" color={t.c.textMuted}>
-        For trying the account chips. Menu → Accounts will replace this.
+        For trying the account chips and pages. Menu → Accounts and the transfer sheet will replace this.
       </AppText>
     </Card>
   );
@@ -134,7 +155,11 @@ function DatabaseSection() {
       <Row label="Entries (live)" value={String(count)} />
       <Row label="Write → screen updated" value={liveMs === null ? '—' : `${liveMs.toFixed(0)} ms`} />
       <View style={styles.buttons}>
-        <Button label="+5,000 test rows" disabled={busy} onPress={() => run('Insert 5,000', () => insertTestEntries(5000, today()))} />
+        <Button
+          label="+5,000 test rows"
+          disabled={busy}
+          onPress={() => run('Insert 5,000', () => insertTestEntries(5000, today()))}
+        />
         <Button label="Delete test rows" disabled={busy} onPress={() => run('Delete test rows', deleteTestEntries)} />
         <Button label="Time month query" disabled={busy} onPress={timeQuery} />
       </View>

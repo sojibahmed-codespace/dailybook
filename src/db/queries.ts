@@ -370,3 +370,63 @@ export function insertTestEntries(n: number, around: number): number {
 export function deleteTestEntries(): void {
   db.delete(entries).where(like(entries.note, TEST_NOTE)).run();
 }
+
+export type AccountActivityRow = {
+  kind: 'entry' | 'loan' | 'transfer-out' | 'transfer-in' | 'correction';
+  id: number;
+  epochDay: number;
+  /** Signed for this account: + came in, − went out. */
+  amount: number;
+  /** Category name, person, the other account, or null for a correction. */
+  title: string | null;
+  note: string | null;
+  /** Category or other-account icon and colour; null for loans and corrections. */
+  icon: string | null;
+  isEmoji: boolean;
+  color: string | null;
+  /** GAVE / GOT for loans. */
+  dir: 'GAVE' | 'GOT' | null;
+};
+
+/** Everything that moved money in or out of one account in a period, newest first (at most 500 rows). */
+export function accountActivity(accountId: number, currency: string, range: DayRange, limit = 500): AccountActivityRow[] {
+  const { start, end } = range;
+  const rows = db.all<Omit<AccountActivityRow, 'isEmoji'> & { isEmoji: number }>(sql`
+    SELECT * FROM (
+      SELECT 'entry' AS kind, e.id, e.epoch_day AS epochDay, e.created_at AS at,
+             CASE c.type WHEN 'INCOME' THEN e.amount ELSE -e.amount END AS amount,
+             c.name AS title, e.note, c.icon, c.is_emoji AS isEmoji, c.color, NULL AS dir, 0 AS rank
+        FROM entries e JOIN categories c ON c.id = e.category_id
+        WHERE e.account_id = ${accountId} AND e.currency = ${currency} AND e.epoch_day BETWEEN ${start} AND ${end}
+      UNION ALL
+      SELECT 'loan', l.id, l.epoch_day, l.created_at, CASE l.dir WHEN 'GOT' THEN l.amount ELSE -l.amount END,
+             p.name, l.note, NULL, 0, NULL, l.dir, 1
+        FROM loan_entries l JOIN people p ON p.id = l.person_id
+        WHERE l.account_id = ${accountId} AND l.currency = ${currency} AND l.epoch_day BETWEEN ${start} AND ${end}
+      UNION ALL
+      SELECT 'transfer-out', t.id, t.epoch_day, t.created_at, -t.amount, a.name, t.note, a.icon, 0, a.color, NULL, 2
+        FROM transfers t JOIN accounts a ON a.id = t.to_account_id
+        WHERE t.from_account_id = ${accountId} AND t.currency = ${currency} AND t.epoch_day BETWEEN ${start} AND ${end}
+      UNION ALL
+      SELECT 'transfer-in', t.id, t.epoch_day, t.created_at, t.amount, a.name, t.note, a.icon, 0, a.color, NULL, 2
+        FROM transfers t JOIN accounts a ON a.id = t.from_account_id
+        WHERE t.to_account_id = ${accountId} AND t.currency = ${currency} AND t.epoch_day BETWEEN ${start} AND ${end}
+      UNION ALL
+      SELECT 'correction', j.id, j.epoch_day, j.created_at, j.amount, NULL, j.note, NULL, 0, NULL, NULL, 3
+        FROM adjustments j
+        WHERE j.account_id = ${accountId} AND j.currency = ${currency} AND j.epoch_day BETWEEN ${start} AND ${end}
+    )
+    ORDER BY epochDay DESC, at DESC, rank DESC, id DESC
+    LIMIT ${limit}
+  `);
+  // A transfer and its fee share a timestamp; rank keeps the transfer above its fee.
+  return rows.map(({ at: _at, rank: _rank, ...r }: (typeof rows)[number] & { at?: number; rank?: number }) => ({
+    ...r,
+    isEmoji: r.isEmoji === 1,
+  }));
+}
+
+/** One account's balance at the end of a day (0 for an archived account that holds nothing). */
+export function accountBalance(accountId: number, currency: string, upTo: number): number {
+  return accountBalances(currency, upTo).find((a) => a.id === accountId)?.balance ?? 0;
+}

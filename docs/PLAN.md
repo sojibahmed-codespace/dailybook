@@ -183,7 +183,11 @@ Developer: MERN background, a little React Native.
    - Start account: the one used last **for the same kind of record** (income → usually the bank, expenses → cash or bKash), then the last used for anything, then the first account (`defaultAccountId`). Switching Expense ↔ Income follows that default until the user picks an account. Editing shows the record's own account, even an archived one.
    - Recent rows read "bKash · note" once there is more than one account; the save message names the account.
    - Developer lab → Accounts → "Add bKash and Bank" adds sample accounts, so the chips can be tried before Menu → Accounts (step 5) exists.
-3. Home accounts card, account page, Set balance.
+3. ✅ Home accounts card, account page, Set balance (done 12 Dec 2026).
+   - Home: "Where your money is" (`src/components/home/AccountsCard.tsx`) under the summary, shown once there is more than one account. Balances are at the end of the month shown, so they add up to that month's Balance. A negative balance is in the expense colour; an archived account is listed only while it still holds money.
+   - Account page (`src/app/account/[id].tsx`): week / month / year / custom periods and currency chips like Statistics; balance at the end of the period, money in, money out, the starting balance and, separately, balance corrections (they fix the count, so they're not money in or out). History is grouped by day with each day's closing balance: entries, loans ("Given to / Got from"), transfers ("To / From"), corrections. A transfer's fee is listed right under the transfer.
+   - Set balance: type what you really have; the difference is saved for today as a correction (`setBalance`), with Undo. A correction can be deleted from the history (with Undo).
+   - Developer lab → Accounts → "Move 1,000 Bank → bKash (fee 18.50)" makes a sample transfer until the transfer sheet (step 4) exists.
 4. Transfers (fee as expense).
 5. Menu → Accounts and the setup card.
 6. (Later) Statistics filter by account.

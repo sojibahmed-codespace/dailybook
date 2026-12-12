@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/AppText';
 import { EntrySheet, type EntrySheetRequest } from '@/components/entry/EntrySheet';
 import { BOTTOM_ACTIONS_HEIGHT, BottomActions } from '@/components/home/BottomActions';
+import { AccountsCard } from '@/components/home/AccountsCard';
 import { BreakdownCard } from '@/components/home/BreakdownCard';
 import { PeriodSwitcher } from '@/components/home/PeriodSwitcher';
 import { RecentList } from '@/components/home/RecentList';
@@ -121,6 +122,7 @@ export default function Home() {
             ) : null}
 
             <SummaryCard summary={summary} currency={currency} previousMonthName={prevMonthName} />
+            <AccountsCard currency={currency} range={range} />
             <BreakdownCard currency={currency} range={range} monthName={monthName} />
             {isCurrent ? <TodayCard currency={currency} day={todayDay} /> : null}
             {/* A past month shows its own last 7 days. */}

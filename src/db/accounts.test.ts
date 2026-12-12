@@ -188,6 +188,38 @@ describe('balances', () => {
   });
 });
 
+describe('account page', () => {
+  it('lists everything that moved money in or out of one account, newest first', () => {
+    const b = bkash();
+    e.addEntry({ categoryId: salary, amount: 500000, currency: 'BDT', epochDay: d(1), note: 'Dec', accountId: b }, 1);
+    e.addEntry({ categoryId: food, amount: 300, currency: 'BDT', epochDay: d(2), note: null, accountId: b }, 2);
+    e.addEntry({ categoryId: food, amount: 999, currency: 'BDT', epochDay: d(2), note: null }, 3); // Cash: not listed
+    e.addEntry({ categoryId: food, amount: 777, currency: 'USD', epochDay: d(2), note: null, accountId: b }, 4); // USD: not listed
+    l.createPerson('Rony');
+    l.addLoan({ personId: 1, dir: 'GAVE', amount: 1000, currency: 'BDT', epochDay: d(3), note: null, accountId: b }, 5);
+    a.addTransfer({ fromAccountId: b, toAccountId: 1, amount: 20000, currency: 'BDT', epochDay: d(4), note: 'ATM', fee: 370 }, 6);
+    a.addTransfer({ fromAccountId: 1, toAccountId: b, amount: 5000, currency: 'BDT', epochDay: d(5), note: null, fee: 0 }, 7);
+    a.setBalance(b, 'BDT', 480000, d(6), 8);
+    e.addEntry({ categoryId: food, amount: 1, currency: 'BDT', epochDay: d(20), note: null, accountId: b }, 9); // outside the range
+
+    const rows = q.accountActivity(b, 'BDT', { start: d(1), end: d(10) });
+    expect(rows.map((r) => [r.kind, r.amount, r.title])).toEqual([
+      ['correction', 480000 - (500000 - 300 - 1000 - 20000 - 370 + 5000), null],
+      ['transfer-in', 5000, 'Cash'],
+      ['transfer-out', -20000, 'Cash'],
+      ['entry', -370, 'Fees & charges'],
+      ['loan', -1000, 'Rony'],
+      ['entry', -300, 'Food'],
+      ['entry', 500000, 'Salary'],
+    ]);
+    expect(rows.find((r) => r.kind === 'loan')).toMatchObject({ dir: 'GAVE', icon: null, isEmoji: false });
+    expect(rows.find((r) => r.kind === 'transfer-out')).toMatchObject({ note: 'ATM', icon: 'cash', color: '#1FA37A' });
+    // The rows add up to the change in balance over the period.
+    const sum = rows.reduce((s, r) => s + r.amount, 0);
+    expect(q.accountBalance(b, 'BDT', d(10)) - q.accountBalance(b, 'BDT', d(0))).toBe(sum);
+  });
+});
+
 describe('transfers', () => {
   it('moves money without touching income or expense; the fee is an expense from the source', () => {
     const b = bkash();
