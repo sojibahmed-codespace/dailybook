@@ -144,6 +144,50 @@ Developer: MERN background, a little React Native.
 - **Name written "DayBook"** everywhere people read it (Home title, welcome, launcher label, messages). The backup file still says `"app": "Daybook"` so older backups keep restoring.
 - **Tap a donut slice** (Home and Statistics) to open that category's detail page, the same as tapping its row. The hole and the grey "other" slice do nothing. Hit-testing is a small pure function (`src/lib/donutHit.ts`) and uses screen coordinates, because the ring's SVG is rotated.
 
+### Phase 7 — Accounts: where the money is (Cash, bKash, Bank)
+
+**Idea.** Every place money sits is an **account** (Cash, bKash, Nagad, Bank, Card…). Every income, expense and loan record belongs to one account. Moving your own money between accounts (cash-in, cash-out, ATM) is a **transfer**: not income, not expense, so statistics stay right. Account balances are computed, never stored, and **all accounts add up to the Home Balance**.
+
+**Decisions (agreed 12 Dec 2026)**
+1. A transfer fee (e.g. bKash cash-out charge) is saved as a normal **expense** from the source account, in a "Fees & charges" category, linked to the transfer (editing/deleting the transfer updates/removes it).
+2. **Set balance** corrections change the balance but are **not** income or expense.
+3. The Add sheet starts on the **last-used account**; the chip row is hidden while there is only one account.
+4. Accounts have **no currency of their own**: balances are per currency, like everything else (the Home currency switcher keeps working). Transfers stay within one currency.
+
+**Data**
+- `accounts`: id, name, kind (CASH / MOBILE / BANK / OTHER), icon, color, position, archivedAt, createdAt. Account 1 is Cash, made by the migration; it can be renamed but not deleted.
+- `transfers`: id, fromAccountId, toAccountId, amount, currency, epochDay, note, feeEntryId (→ entries, set to null if that entry is deleted), createdAt, updatedAt.
+- `adjustments`: id, accountId, amount (signed, never 0), currency, epochDay, note, createdAt. Starting balances and "Set balance" corrections.
+- `entries.account_id` and `loan_entries.account_id` (existing rows → Cash).
+- Account balance up to a day = income − expense − lent + got back + transfers in − transfers out + adjustments. One grouped query (UNION ALL) for all accounts.
+- The overall balance (`periodSummary`, Recent's closing balances) adds adjustments; transfers cancel out; fees are already expenses.
+- Backup format 2 adds accounts, transfers, adjustments and accountId on entries/loans. Format-1 files and CoinPie imports go into Cash.
+
+**Screens**
+- Add sheet and loan form: account chips under the amount (last used first; hidden with one account).
+- Home: "Where your money is" card after the summary (balances at the end of the viewed month, so they add up to its Balance) with a Transfer button; tap an account for its page.
+- Account page: balance, money in/out for the period, history including transfers, **Set balance**.
+- Transfer sheet: from → to, amount, optional fee, date, note.
+- Recent: entry rows show the account ("Food · bKash"); transfers as neutral rows, not counted in Spent (fees are).
+- Menu → Accounts: add, rename, icon/colour, reorder, archive.
+- One-time "Set up your accounts" card: tick Cash / bKash / Nagad / Rocket / Bank / Card and type what's in each now (saved as adjustments).
+- Later: Statistics filter by account.
+
+**Cost.** No new libraries; ~4 more glyphs in the icon font. The balance query is indexed and runs only on Home and the account page.
+
+**Steps** (the app works after each)
+1. ✅ Data (done 12 Dec 2026): schema + migration, accounts/transfers/adjustments writers, balance queries + tests, backup v2 (v1 still restores), importer and wipe aware of the new tables.
+   - Migration `0001_accounts` **rebuilds** `entries` and `loan_entries` (keeping ids and the id counter) instead of `ALTER TABLE … ADD`: SQLite refuses to add a column with REFERENCES and a default while foreign keys are on, and the app turns them on before migrating. A test runs it the phone's way (foreign keys on, one transaction) on a pre-accounts database, and a browser check upgraded real data from version 6f.
+   - Code: `src/db/accounts.ts` (writers), `accountBalances()` in `src/db/queries.ts`, tests in `src/db/accounts.test.ts`. Home's summary shows "Balance corrections this month" when there are any.
+2. ✅ Add sheet + loans (done 12 Dec 2026): account chips (`src/components/AccountChips.tsx`) under the amount in the Add/Edit sheet and the loan form; hidden while there is only one account.
+   - Start account: the one used last **for the same kind of record** (income → usually the bank, expenses → cash or bKash), then the last used for anything, then the first account (`defaultAccountId`). Switching Expense ↔ Income follows that default until the user picks an account. Editing shows the record's own account, even an archived one.
+   - Recent rows read "bKash · note" once there is more than one account; the save message names the account.
+   - Developer lab → Accounts → "Add bKash and Bank" adds sample accounts, so the chips can be tried before Menu → Accounts (step 5) exists.
+3. Home accounts card, account page, Set balance.
+4. Transfers (fee as expense).
+5. Menu → Accounts and the setup card.
+6. (Later) Statistics filter by account.
+
 ### Spikes (small experiments in week 1 before committing)
 
 - **S1 — Bottom sheet.** Compare the native `@expo/ui` `ModalBottomSheet` (via its gorhom-compatible wrapper) against `@gorhom/bottom-sheet`. Pass condition: opens in under 150 ms, the keypad/keyboard doesn't push or cover the Save button, and swipe-to-close feels native. Pick the winner.

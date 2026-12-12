@@ -3,7 +3,7 @@ import { and, asc, between, count, desc, eq, isNull, like, lt, sql } from 'drizz
 import type { DayRange } from '@/lib/date';
 
 import { db } from './client';
-import { categories, entries, loanEntries, people } from './schema';
+import { accounts, adjustments, categories, entries, loanEntries, people } from './schema';
 
 const sumAmount = sql<number>`coalesce(sum(${entries.amount}), 0)`.mapWith(Number);
 
@@ -28,51 +28,61 @@ export function totalsByCategory(type: 'EXPENSE' | 'INCOME', currency: string, r
 
 const sumLoan = sql<number>`coalesce(sum(${loanEntries.amount}), 0)`.mapWith(Number);
 
-export type Totals = { income: number; expense: number; lent: number; gotBack: number };
+export type Totals = {
+  income: number;
+  expense: number;
+  lent: number;
+  gotBack: number;
+  /** "Set balance" corrections and starting balances (signed). */
+  adjusted: number;
+};
 
-/** Income, expenses and loan money for one currency, either in a period or before a day. */
-function totals(currency: string, entryDay: ReturnType<typeof between>, loanDay: ReturnType<typeof between>): Totals {
+/** Which days a total covers: a period (both ends included) or everything before a day. */
+type Days = { start: number; end: number } | { before: number };
+const onDays = (col: typeof entries.epochDay | typeof loanEntries.epochDay | typeof adjustments.epochDay, d: Days) =>
+  'before' in d ? lt(col, d.before) : between(col, d.start, d.end);
+
+/** Income, expenses, loan money and corrections for one currency. Transfers cancel out, so they aren't here. */
+function totals(currency: string, days: Days): Totals {
   const byType = db
     .select({ type: categories.type, total: sumAmount })
     .from(entries)
     .innerJoin(categories, eq(entries.categoryId, categories.id))
-    .where(and(eq(entries.currency, currency), entryDay))
+    .where(and(eq(entries.currency, currency), onDays(entries.epochDay, days)))
     .groupBy(categories.type)
     .all();
   const byDir = db
     .select({ dir: loanEntries.dir, total: sumLoan })
     .from(loanEntries)
-    .where(and(eq(loanEntries.currency, currency), loanDay))
+    .where(and(eq(loanEntries.currency, currency), onDays(loanEntries.epochDay, days)))
     .groupBy(loanEntries.dir)
     .all();
+  const adjusted = db
+    .select({ total: sql<number>`coalesce(sum(${adjustments.amount}), 0)`.mapWith(Number) })
+    .from(adjustments)
+    .where(and(eq(adjustments.currency, currency), onDays(adjustments.epochDay, days)))
+    .get();
   return {
     income: byType.find((r) => r.type === 'INCOME')?.total ?? 0,
     expense: byType.find((r) => r.type === 'EXPENSE')?.total ?? 0,
     lent: byDir.find((r) => r.dir === 'GAVE')?.total ?? 0,
     gotBack: byDir.find((r) => r.dir === 'GOT')?.total ?? 0,
+    adjusted: adjusted?.total ?? 0,
   };
 }
 
 /**
  * Loans count in the balance (decided 10 Dec 2026): money you lend leaves your
  * pocket, money paid back (or borrowed) comes in. Loans are never expenses.
+ * Balance corrections count too (decided 12 Dec 2026), but never as income or expense.
  */
-export const netOf = (t: Totals) => t.income - t.expense - t.lent + t.gotBack;
+export const netOf = (t: Totals) => t.income - t.expense - t.lent + t.gotBack + t.adjusted;
 
 export type PeriodSummary = Totals & { carriedOver: number; balance: number };
 
 export function periodSummary(currency: string, range: DayRange): PeriodSummary {
-  const inPeriod = totals(
-    currency,
-    between(entries.epochDay, range.start, range.end),
-    between(loanEntries.epochDay, range.start, range.end),
-  );
-  const before = totals(
-    currency,
-    lt(entries.epochDay, range.start) as ReturnType<typeof between>,
-    lt(loanEntries.epochDay, range.start) as ReturnType<typeof between>,
-  );
-  const carriedOver = netOf(before);
+  const inPeriod = totals(currency, range);
+  const carriedOver = netOf(totals(currency, { before: range.start }));
   return { ...inPeriod, carriedOver, balance: carriedOver + netOf(inPeriod) };
 }
 
@@ -144,9 +154,11 @@ export function recentEntries(currency: string, end: number, days = RECENT_DAYS)
       icon: categories.icon,
       isEmoji: categories.isEmoji,
       color: categories.color,
+      accountName: accounts.name,
     })
     .from(entries)
     .innerJoin(categories, eq(entries.categoryId, categories.id))
+    .innerJoin(accounts, eq(entries.accountId, accounts.id))
     .where(and(eq(entries.currency, currency), between(entries.epochDay, end - days + 1, end)))
     .orderBy(desc(entries.epochDay), desc(entries.createdAt))
     .all();
@@ -154,17 +166,11 @@ export function recentEntries(currency: string, end: number, days = RECENT_DAYS)
 
 /**
  * The balance at the end of each day from `start` to `end`: everything before
- * `start` (loans included, like the Home balance) plus each day's net, added up
+ * `start` (loans and corrections included, like the Home balance) plus each day's net, added up
  * day by day. Days with no money movement are left out of the map.
  */
 export function closingBalances(currency: string, range: DayRange): Map<number, number> {
-  let running = netOf(
-    totals(
-      currency,
-      lt(entries.epochDay, range.start) as ReturnType<typeof between>,
-      lt(loanEntries.epochDay, range.start) as ReturnType<typeof between>,
-    ),
-  );
+  let running = netOf(totals(currency, { before: range.start }));
   const net = new Map<number, number>();
   const add = (day: number, amount: number) => net.set(day, (net.get(day) ?? 0) + amount);
   db.select({
@@ -190,6 +196,13 @@ export function closingBalances(currency: string, range: DayRange): Map<number, 
     .from(loanEntries)
     .where(and(eq(loanEntries.currency, currency), between(loanEntries.epochDay, range.start, range.end)))
     .groupBy(loanEntries.epochDay)
+    .all()
+    .forEach((r) => add(r.day, r.total));
+
+  db.select({ day: adjustments.epochDay, total: sql<number>`coalesce(sum(${adjustments.amount}), 0)`.mapWith(Number) })
+    .from(adjustments)
+    .where(and(eq(adjustments.currency, currency), between(adjustments.epochDay, range.start, range.end)))
+    .groupBy(adjustments.epochDay)
     .all()
     .forEach((r) => add(r.day, r.total));
 
@@ -251,7 +264,9 @@ export function loanBalances(currency: string) {
 
 /** Currencies that have any data, main currency first. */
 export function currenciesInUse(main: string): string[] {
-  const rows = db.all<{ currency: string }>(sql`SELECT currency FROM ${entries} UNION SELECT currency FROM ${loanEntries}`);
+  const rows = db.all<{ currency: string }>(
+    sql`SELECT currency FROM entries UNION SELECT currency FROM loan_entries UNION SELECT currency FROM transfers UNION SELECT currency FROM adjustments`,
+  );
   const list = rows.map((r) => r.currency).filter((c) => c !== main);
   return [main, ...list.sort()];
 }
@@ -265,11 +280,56 @@ export function activeCategories(type: 'EXPENSE' | 'INCOME') {
     .all();
 }
 
-/** True once there is any entry or loan, in any currency. */
+/** True once anything is recorded (entry, loan, transfer or balance), in any currency. */
 export function hasAnyData(): boolean {
   return (
-    (db.select({ n: count() }).from(entries).get()?.n ?? 0) > 0 || (db.select({ n: count() }).from(loanEntries).get()?.n ?? 0) > 0
+    db.all<{ x: number }>(
+      sql`SELECT 1 AS x WHERE EXISTS (SELECT 1 FROM entries) OR EXISTS (SELECT 1 FROM loan_entries)
+          OR EXISTS (SELECT 1 FROM transfers) OR EXISTS (SELECT 1 FROM adjustments)`,
+    ).length > 0
   );
+}
+
+/** More than one account (archived ones count: old records still name them). Lists show account names only then. */
+export function hasSeveralAccounts(): boolean {
+  return (db.select({ n: count() }).from(accounts).get()?.n ?? 0) > 1;
+}
+
+export type AccountBalance = {
+  id: number;
+  name: string;
+  kind: 'CASH' | 'MOBILE' | 'BANK' | 'OTHER';
+  icon: string;
+  color: string;
+  archived: boolean;
+  balance: number;
+};
+
+/**
+ * Every account's balance in one currency at the end of `upTo`: income − expense
+ * − lent + got back + transfers in − transfers out + corrections. One pass over
+ * the indexed tables. Archived accounts are listed only while they still hold money.
+ */
+export function accountBalances(currency: string, upTo: number): AccountBalance[] {
+  const rows = db.all<Omit<AccountBalance, 'archived'> & { archived: number }>(sql`
+    SELECT a.id, a.name, a.kind, a.icon, a.color, a.archived_at IS NOT NULL AS archived, coalesce(m.balance, 0) AS balance
+    FROM accounts a
+    LEFT JOIN (
+      SELECT account_id, sum(v) AS balance FROM (
+        SELECT e.account_id, CASE c.type WHEN 'INCOME' THEN e.amount ELSE -e.amount END AS v
+          FROM entries e JOIN categories c ON c.id = e.category_id
+          WHERE e.currency = ${currency} AND e.epoch_day <= ${upTo}
+        UNION ALL SELECT account_id, CASE dir WHEN 'GOT' THEN amount ELSE -amount END
+          FROM loan_entries WHERE currency = ${currency} AND epoch_day <= ${upTo}
+        UNION ALL SELECT from_account_id, -amount FROM transfers WHERE currency = ${currency} AND epoch_day <= ${upTo}
+        UNION ALL SELECT to_account_id, amount FROM transfers WHERE currency = ${currency} AND epoch_day <= ${upTo}
+        UNION ALL SELECT account_id, amount FROM adjustments WHERE currency = ${currency} AND epoch_day <= ${upTo}
+      ) GROUP BY account_id
+    ) m ON m.account_id = a.id
+    WHERE a.archived_at IS NULL OR coalesce(m.balance, 0) <> 0
+    ORDER BY a.archived_at IS NOT NULL, a.position, a.id
+  `);
+  return rows.map((r) => ({ ...r, archived: r.archived === 1 }));
 }
 
 export function entryCount(): number {

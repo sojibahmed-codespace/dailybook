@@ -40,13 +40,13 @@ export default function Home() {
 
   // Which currency is shown (a switcher appears once a second currency has data).
   const loadCurrencies = useCallback(() => currenciesInUse(mainCurrency), [mainCurrency]);
-  const currencies = useLiveQuery(['entries', 'loan_entries'], loadCurrencies);
+  const currencies = useLiveQuery(['entries', 'loan_entries', 'transfers', 'adjustments'], loadCurrencies);
   const [picked, setPicked] = useState<string | null>(null);
   const currency = picked && currencies.includes(picked) ? picked : mainCurrency;
 
-  const anyData = useLiveQuery(['entries', 'loan_entries'], hasAnyData);
+  const anyData = useLiveQuery(['entries', 'loan_entries', 'transfers', 'adjustments'], hasAnyData);
   const loadSummary = useCallback(() => periodSummary(currency, range), [currency, range]);
-  const summary = useLiveQuery(['entries', 'categories', 'loan_entries'], loadSummary);
+  const summary = useLiveQuery(['entries', 'categories', 'loan_entries', 'adjustments'], loadSummary);
 
   // Add / Edit sheet. `opened` remounts the form each time so it starts fresh.
   const sheet = useRef<BottomSheetModal>(null);

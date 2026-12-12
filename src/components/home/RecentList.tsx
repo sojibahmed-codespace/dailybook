@@ -11,7 +11,7 @@ import { Money } from '@/components/Money';
 import { showSnackbar } from '@/components/Snackbar';
 import { deleteEntry, restoreEntry } from '@/db/entries';
 import { useLiveQuery } from '@/db/live';
-import { closingBalances, RECENT_DAYS, recentEntries } from '@/db/queries';
+import { closingBalances, hasSeveralAccounts, RECENT_DAYS, recentEntries } from '@/db/queries';
 import { relativeDayLabel } from '@/lib/date';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -39,9 +39,10 @@ function removeWithUndo(id: number) {
 export const RecentList = memo(function RecentList({ currency, end, today, onEdit }: Props) {
   const t = useTheme();
   const load = useCallback(() => recentEntries(currency, end), [currency, end]);
-  const rows = useLiveQuery(['entries', 'categories'], load);
+  const rows = useLiveQuery(['entries', 'categories', 'accounts'], load);
+  const showAccount = useLiveQuery(['accounts'], hasSeveralAccounts);
   const loadBalances = useCallback(() => closingBalances(currency, { start: end - RECENT_DAYS + 1, end }), [currency, end]);
-  const balances = useLiveQuery(['entries', 'categories', 'loan_entries'], loadBalances);
+  const balances = useLiveQuery(['entries', 'categories', 'loan_entries', 'adjustments'], loadBalances);
 
   const days = useMemo(() => {
     const groups: Day[] = [];
@@ -87,7 +88,7 @@ export const RecentList = memo(function RecentList({ currency, end, today, onEdi
             </View>
           </View>
           {g.items.map((r) => (
-            <EntryRow key={r.id} row={r} currency={currency} onEdit={onEdit} />
+            <EntryRow key={r.id} row={r} currency={currency} showAccount={showAccount} onEdit={onEdit} />
           ))}
         </View>
       ))}
@@ -98,14 +99,18 @@ export const RecentList = memo(function RecentList({ currency, end, today, onEdi
 const EntryRow = memo(function EntryRow({
   row: r,
   currency,
+  showAccount,
   onEdit,
 }: {
   row: Row;
   currency: string;
+  showAccount: boolean;
   onEdit: (id: number) => void;
 }) {
   const t = useTheme();
   const income = r.type === 'INCOME';
+  // "bKash · Lunch with Rony": where the money went, then the note.
+  const detail = [showAccount ? r.accountName : null, r.note].filter(Boolean).join(' · ');
   return (
     <Swipeable
       friction={1.5}
@@ -137,9 +142,9 @@ const EntryRow = memo(function EntryRow({
           <AppText variant="label" numberOfLines={1}>
             {r.categoryName}
           </AppText>
-          {r.note ? (
+          {detail ? (
             <AppText variant="small" color={t.c.textMuted} numberOfLines={1}>
-              {r.note}
+              {detail}
             </AppText>
           ) : null}
         </View>
