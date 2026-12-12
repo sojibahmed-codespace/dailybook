@@ -51,7 +51,10 @@ describe('migration', () => {
     // the app does it: foreign keys on, everything in one transaction.
     const raw = new DatabaseSync(':memory:');
     raw.exec('PRAGMA foreign_keys = ON');
-    const run = (file: string) => readFileSync(`drizzle/${file}`, 'utf8').split('--> statement-breakpoint').forEach((s) => raw.exec(s));
+    const run = (file: string) =>
+      readFileSync(`drizzle/${file}`, 'utf8')
+        .split('--> statement-breakpoint')
+        .forEach((s) => raw.exec(s));
     run('0000_init.sql');
     raw.exec(`
       INSERT INTO categories (id, name, type, icon, color, position, created_at) VALUES (1, 'Food', 'EXPENSE', 'food', '#000000', 1, 1);
@@ -72,7 +75,9 @@ describe('migration', () => {
     ]);
     expect(raw.prepare('SELECT id, account_id FROM loan_entries').all()).toEqual([{ id: 3, account_id: 1 }]);
     // The id counter survives: deleted id 9 is not handed out again.
-    raw.exec("INSERT INTO entries (amount, currency, category_id, epoch_day, created_at, updated_at) VALUES (1, 'BDT', 1, 1, 1, 1)");
+    raw.exec(
+      "INSERT INTO entries (amount, currency, category_id, epoch_day, created_at, updated_at) VALUES (1, 'BDT', 1, 1, 1, 1)",
+    );
     expect(raw.prepare('SELECT max(id) AS id FROM entries').get()).toEqual({ id: 10 });
     expect(raw.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
     expect(raw.prepare("SELECT name FROM sqlite_master WHERE name LIKE '__new%'").all()).toEqual([]);
@@ -86,7 +91,9 @@ describe('accounts', () => {
       ['Cash', 1],
       ['bKash', 2],
     ]);
-    expect(() => a.createAccount({ name: ' BKASH ', kind: 'MOBILE', icon: 'cellphone', color: '#000000' })).toThrow(/already have/);
+    expect(() => a.createAccount({ name: ' BKASH ', kind: 'MOBILE', icon: 'cellphone', color: '#000000' })).toThrow(
+      /already have/,
+    );
     expect(() => a.createAccount({ name: '  ', kind: 'OTHER', icon: 'cash', color: '#000000' })).toThrow(/name/);
     a.updateAccount(id, { name: 'bKash personal', kind: 'MOBILE', icon: 'cellphone', color: '#E2136E' });
     expect(a.listActiveAccounts()[1]!.name).toBe('bKash personal');
@@ -223,7 +230,10 @@ describe('account page', () => {
 describe('transfers', () => {
   it('moves money without touching income or expense; the fee is an expense from the source', () => {
     const b = bkash();
-    const id = a.addTransfer({ fromAccountId: b, toAccountId: 1, amount: 500000, currency: 'BDT', epochDay: d(6), note: ' cash out ', fee: 9250 }, 7);
+    const id = a.addTransfer(
+      { fromAccountId: b, toAccountId: 1, amount: 500000, currency: 'BDT', epochDay: d(6), note: ' cash out ', fee: 9250 },
+      7,
+    );
     const tr = a.getTransfer(id)!;
     expect(tr).toMatchObject({ amount: 500000, fee: 9250, note: 'cash out' });
     const fee = e.getEntry(tr.feeEntryId!)!;
@@ -258,7 +268,15 @@ describe('transfers', () => {
 
   it('deletes with its fee, and Undo brings both back', () => {
     const b = bkash();
-    const id = a.addTransfer({ fromAccountId: b, toAccountId: 1, amount: 1000, currency: 'BDT', epochDay: d(6), note: null, fee: 20 });
+    const id = a.addTransfer({
+      fromAccountId: b,
+      toAccountId: 1,
+      amount: 1000,
+      currency: 'BDT',
+      epochDay: d(6),
+      note: null,
+      fee: 20,
+    });
     const before = balances();
     const saved = a.deleteTransfer(id)!;
     expect(balances()).toEqual({ Cash: 0, bKash: 0 });
@@ -269,7 +287,15 @@ describe('transfers', () => {
 
   it('deleting just the fee entry leaves the transfer without a fee', () => {
     const b = bkash();
-    const id = a.addTransfer({ fromAccountId: b, toAccountId: 1, amount: 1000, currency: 'BDT', epochDay: d(6), note: null, fee: 20 });
+    const id = a.addTransfer({
+      fromAccountId: b,
+      toAccountId: 1,
+      amount: 1000,
+      currency: 'BDT',
+      epochDay: d(6),
+      note: null,
+      fee: 20,
+    });
     e.deleteEntry(a.getTransfer(id)!.feeEntryId!);
     expect(a.getTransfer(id)).toMatchObject({ feeEntryId: null, fee: 0 });
   });
@@ -293,7 +319,8 @@ describe('transfers', () => {
     a.addTransfer({ fromAccountId: b, toAccountId: 1, amount: 1000, currency: 'BDT', epochDay: d(6), note: 'ATM', fee: 0 }, 7);
     a.addTransfer({ fromAccountId: b, toAccountId: 1, amount: 50, currency: 'USD', epochDay: d(6), note: null, fee: 0 }, 8);
     a.addTransfer({ fromAccountId: 1, toAccountId: b, amount: 9, currency: 'BDT', epochDay: d(1), note: null, fee: 0 }, 9);
-    expect(q.recentTransfers('BDT', d(8))).toEqual([ // 2–8 Dec
+    expect(q.recentTransfers('BDT', d(8))).toEqual([
+      // 2–8 Dec
       { id: 1, amount: 1000, epochDay: d(6), at: 7, note: 'ATM', fromName: 'bKash', toName: 'Cash' },
     ]);
   });
@@ -306,6 +333,69 @@ describe('transfers', () => {
     expect(() => a.addTransfer({ ...ok, fee: -1 })).toThrow(/fee/);
     expect(() => a.addTransfer({ ...ok, toAccountId: 99 })).toThrow(/both accounts/);
     expect(t.raw.prepare('SELECT count(*) AS n FROM transfers').get()).toEqual({ n: 0 });
+  });
+});
+
+describe('Menu → Accounts', () => {
+  it('lists active accounts in order with their record counts, archived ones apart', () => {
+    const b = bkash();
+    const bank = a.createAccount({ name: 'Bank', kind: 'BANK', icon: 'bank', color: '#2F80ED' }, 11);
+    e.addEntry({ amount: 100, currency: 'BDT', categoryId: food, accountId: b, epochDay: d(2), note: null });
+    a.addTransfer({ fromAccountId: b, toAccountId: 1, amount: 5, currency: 'BDT', epochDay: d(2), note: null, fee: 0 });
+    a.archiveAccount(bank);
+    const { active, archived } = a.listAccounts();
+    expect(active.map((x) => [x.name, x.records])).toEqual([
+      ['Cash', 1],
+      ['bKash', 2],
+    ]);
+    expect(archived.map((x) => x.name)).toEqual(['Bank']);
+  });
+
+  it('moves an account up or down', () => {
+    const b = bkash();
+    expect(a.moveAccount(b, -1)).toBe(true);
+    expect(a.listActiveAccounts().map((x) => x.name)).toEqual(['bKash', 'Cash']);
+    expect(a.moveAccount(b, -1)).toBe(false);
+    expect(a.moveAccount(1, 1)).toBe(false);
+  });
+});
+
+describe('first-time setup', () => {
+  it('creates the ticked accounts with what they hold now, as corrections; Undo removes them', () => {
+    e.addEntry({ amount: 300, currency: 'BDT', categoryId: food, epochDay: d(2), note: null }); // Cash: −300
+    const [bk, , , bank] = a.ACCOUNT_PRESETS;
+    const result = a.setUpAccounts(
+      [
+        { accountId: 1, balance: 2000 },
+        { input: bk!, balance: 5000 },
+        { input: bank!, balance: null },
+      ],
+      'BDT',
+      d(10),
+      50,
+    );
+    expect(result.accountIds).toHaveLength(2);
+    expect(balances()).toEqual({ Cash: 2000, bKash: 5000, Bank: 0 });
+    expect(q.periodSummary('BDT', DEC)).toMatchObject({ income: 0, expense: 300, adjusted: 7300 });
+
+    a.undoSetUp(result);
+    expect(balances()).toEqual({ Cash: -300 });
+  });
+
+  it('saves nothing if one name clashes', () => {
+    bkash();
+    expect(() =>
+      a.setUpAccounts(
+        [
+          { input: a.ACCOUNT_PRESETS[3]!, balance: 10 },
+          { input: a.ACCOUNT_PRESETS[0]!, balance: 10 },
+        ],
+        'BDT',
+        d(10),
+      ),
+    ).toThrow(/already have/);
+    expect(a.listActiveAccounts().map((x) => x.name)).toEqual(['Cash', 'bKash']);
+    expect(t.raw.prepare('SELECT count(*) AS n FROM adjustments').get()).toEqual({ n: 0 });
   });
 });
 

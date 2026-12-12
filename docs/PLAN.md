@@ -194,7 +194,12 @@ Developer: MERN background, a little React Native.
    - The fee is saved as an expense in "Fees & charges" from the From account, so it counts in Spent; the transfer itself doesn't.
    - Recent shows transfers as grey "bKash → Cash" rows without a sign, with their fee just under them; tap to edit, swipe to delete. On an account page, transfers and loans open their edit screens.
    - The lab's sample-transfer button is gone.
-5. Menu → Accounts and the setup card.
+5. ✅ Menu → Accounts and the setup card (done 12 Dec 2026).
+   - Menu → Accounts (`src/app/accounts.tsx`): every account with its kind, how many records use it and what it holds today (main currency); Reorder (up/down arrows); Archived section with Restore; "New account"; "Quick setup" while only Cash exists.
+   - New / edit account (`src/app/account-edit.tsx`, the pencil on an account's page): name, kind (Cash, Mobile wallet, Bank, Other), icon, colour. An unused account can be deleted, a used one archived (records keep it); both with Undo. The archive note says if the account still holds money (it keeps counting until moved or Set balance to 0). Cash can be renamed but not removed.
+   - "Set up your accounts" (`src/app/accounts-setup.tsx`): tick bKash / Nagad / Rocket / Bank / Card, type what each holds now (Cash too). Saved in one go (`setUpAccounts`) as "Starting balance" corrections, so they change the balance but aren't income; Undo removes it all.
+   - Home shows a one-time card ("Keep money in bKash or a bank too?") while there is only Cash; "Not now" hides it for good (setting `accountsSetupDismissed`), and it goes away by itself once a second account exists.
+   - The lab's Accounts section is gone.
 6. (Later) Statistics filter by account.
 
 ### Spikes (small experiments in week 1 before committing)

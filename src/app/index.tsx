@@ -10,6 +10,7 @@ import { AppText } from '@/components/AppText';
 import { EntrySheet, type EntrySheetRequest } from '@/components/entry/EntrySheet';
 import { BOTTOM_ACTIONS_HEIGHT, BottomActions } from '@/components/home/BottomActions';
 import { AccountsCard } from '@/components/home/AccountsCard';
+import { AccountsSetupCard } from '@/components/home/AccountsSetupCard';
 import { BreakdownCard } from '@/components/home/BreakdownCard';
 import { PeriodSwitcher } from '@/components/home/PeriodSwitcher';
 import { RecentList } from '@/components/home/RecentList';
@@ -122,9 +123,12 @@ export default function Home() {
             ) : null}
 
             <SummaryCard summary={summary} currency={currency} previousMonthName={prevMonthName} />
-            <AccountsCard currency={currency} range={range} />
+          
+           
             <BreakdownCard currency={currency} range={range} monthName={monthName} />
             {isCurrent ? <TodayCard currency={currency} day={todayDay} /> : null}
+            <AccountsSetupCard />
+            <AccountsCard currency={currency} range={range} />
             {/* A past month shows its own last 7 days. */}
             <RecentList currency={currency} end={Math.min(todayDay, range.end)} today={todayDay} onEdit={onEdit} />
           </>

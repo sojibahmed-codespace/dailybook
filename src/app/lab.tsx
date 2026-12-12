@@ -4,7 +4,6 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
-import { createAccount, listActiveAccounts } from '@/db/accounts';
 import { useLiveQuery } from '@/db/live';
 import { deleteTestEntries, entryCount, insertTestEntries, totalsByCategory } from '@/db/queries';
 import { monthRange, today } from '@/lib/date';
@@ -33,38 +32,8 @@ export default function Lab() {
       </View>
       <StartupSection />
       <DatabaseSection />
-      <AccountsSection />
       <ThemeSection />
     </ScrollView>
-  );
-}
-
-/* ------------------------------------------------- Accounts (until Menu → Accounts exists) */
-
-const SAMPLE_ACCOUNTS = [
-  { name: 'bKash', kind: 'MOBILE', icon: 'cellphone', color: '#E2136E' },
-  { name: 'Bank', kind: 'BANK', icon: 'bank', color: '#2F80ED' },
-] as const;
-
-/** Lets the account chips be tried before the Accounts screen is built (Phase 7, step 5). */
-function AccountsSection() {
-  const t = useTheme();
-  const names = useLiveQuery(['accounts'], () => listActiveAccounts().map((a) => a.name)).join(', ');
-  const missing = SAMPLE_ACCOUNTS.filter((a) => !names.split(', ').includes(a.name));
-  return (
-    <Card title="Accounts">
-      <Row label="Active" value={names} />
-      <View style={styles.buttons}>
-        <Button
-          label="Add bKash and Bank"
-          disabled={missing.length === 0}
-          onPress={() => missing.forEach((a) => createAccount({ ...a }))}
-        />
-      </View>
-      <AppText variant="small" color={t.c.textMuted}>
-        For trying accounts before Menu → Accounts exists.
-      </AppText>
-    </Card>
   );
 }
 

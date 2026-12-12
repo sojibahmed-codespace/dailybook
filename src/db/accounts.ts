@@ -60,17 +60,24 @@ export function findAccount(id: number): Account | undefined {
   return getAccount(db, id);
 }
 
-export function createAccount(input: AccountInput, now: number = Date.now()): number {
+function insertAccount(q: Q, input: AccountInput, now: number): number {
   const a = cleanAccount(input);
-  return db.transaction((tx) => {
-    assertNameFree(tx, a.name);
-    const position = (tx.select({ p: max(accounts.position) }).from(accounts).where(isNull(accounts.archivedAt)).get()?.p ?? 0) + 1;
-    return tx
-      .insert(accounts)
-      .values({ ...a, position, createdAt: now })
-      .returning({ id: accounts.id })
-      .get().id;
-  });
+  assertNameFree(q, a.name);
+  const position =
+    (q
+      .select({ p: max(accounts.position) })
+      .from(accounts)
+      .where(isNull(accounts.archivedAt))
+      .get()?.p ?? 0) + 1;
+  return q
+    .insert(accounts)
+    .values({ ...a, position, createdAt: now })
+    .returning({ id: accounts.id })
+    .get().id;
+}
+
+export function createAccount(input: AccountInput, now: number = Date.now()): number {
+  return db.transaction((tx) => insertAccount(tx, input, now));
 }
 
 /** Name, kind, icon and colour can change; records keep pointing at the account. */
@@ -99,7 +106,12 @@ export function restoreAccount(id: number): void {
     const current = getAccount(tx, id);
     if (!current || current.archivedAt === null) return;
     assertNameFree(tx, current.name);
-    const position = (tx.select({ p: max(accounts.position) }).from(accounts).where(isNull(accounts.archivedAt)).get()?.p ?? 0) + 1;
+    const position =
+      (tx
+        .select({ p: max(accounts.position) })
+        .from(accounts)
+        .where(isNull(accounts.archivedAt))
+        .get()?.p ?? 0) + 1;
     tx.update(accounts).set({ archivedAt: null, position }).where(eq(accounts.id, id)).run();
   });
 }
@@ -107,8 +119,42 @@ export function restoreAccount(id: number): void {
 /** Saves the order the user dragged the accounts into. */
 export function reorderAccounts(orderedIds: number[]): void {
   db.transaction((tx) => {
-    orderedIds.forEach((id, i) => tx.update(accounts).set({ position: i + 1 }).where(eq(accounts.id, id)).run());
+    orderedIds.forEach((id, i) =>
+      tx
+        .update(accounts)
+        .set({ position: i + 1 })
+        .where(eq(accounts.id, id))
+        .run(),
+    );
   });
+}
+
+/** Moves an active account one place up (-1) or down (+1). False at either end. */
+export function moveAccount(id: number, direction: -1 | 1): boolean {
+  const ids = listActiveAccounts().map((a) => a.id);
+  const from = ids.indexOf(id);
+  const to = from + direction;
+  if (from < 0 || to < 0 || to >= ids.length) return false;
+  [ids[from], ids[to]] = [ids[to]!, ids[from]!];
+  reorderAccounts(ids);
+  return true;
+}
+
+export type ManagedAccount = Account & { records: number };
+
+/** Menu → Accounts: active ones in order, archived ones after, each with how many records use it. */
+export function listAccounts(): { active: ManagedAccount[]; archived: ManagedAccount[] } {
+  const all = db.all<Account & { records: number; archivedAt: number | null }>(
+    sql`
+    SELECT a.id, a.name, a.kind, a.icon, a.color, a.position, a.archived_at AS archivedAt, a.created_at AS createdAt,
+           (SELECT count(*) FROM entries WHERE account_id = a.id)
+         + (SELECT count(*) FROM loan_entries WHERE account_id = a.id)
+         + (SELECT count(*) FROM transfers WHERE from_account_id = a.id OR to_account_id = a.id)
+         + (SELECT count(*) FROM adjustments WHERE account_id = a.id) AS records
+    FROM accounts a
+    ORDER BY a.archived_at IS NOT NULL, a.position, a.id`,
+  );
+  return { active: all.filter((a) => a.archivedAt === null), archived: all.filter((a) => a.archivedAt !== null) };
 }
 
 /** How many records use an account (entries, loans, transfers, corrections). */
@@ -217,7 +263,11 @@ function feesCategoryId(q: Q, now: number): number {
     .select({ id: categories.id })
     .from(categories)
     .where(
-      and(eq(categories.type, 'EXPENSE'), isNull(categories.archivedAt), sql`lower(trim(${categories.name})) = ${nameKey(FEES_CATEGORY.name)}`),
+      and(
+        eq(categories.type, 'EXPENSE'),
+        isNull(categories.archivedAt),
+        sql`lower(trim(${categories.name})) = ${nameKey(FEES_CATEGORY.name)}`,
+      ),
     )
     .get();
   if (found) return found.id;
@@ -297,7 +347,10 @@ export type TransferWithFee = Transfer & { fee: number };
 export function getTransfer(id: number): TransferWithFee | undefined {
   const t = db.select().from(transfers).where(eq(transfers.id, id)).get();
   if (!t) return undefined;
-  const fee = t.feeEntryId === null ? 0 : (db.select({ amount: entries.amount }).from(entries).where(eq(entries.id, t.feeEntryId)).get()?.amount ?? 0);
+  const fee =
+    t.feeEntryId === null
+      ? 0
+      : (db.select({ amount: entries.amount }).from(entries).where(eq(entries.id, t.feeEntryId)).get()?.amount ?? 0);
   return { ...t, fee };
 }
 
@@ -309,7 +362,14 @@ export function updateTransfer(id: number, input: TransferInput, now: number = D
     const t = cleanTransfer(tx, input);
     let feeEntryId = current.feeEntryId;
     if (t.fee > 0) {
-      const fee = { amount: t.fee, currency: t.currency, accountId: t.fromAccountId, epochDay: t.epochDay, note: feeNote(tx, t), updatedAt: now };
+      const fee = {
+        amount: t.fee,
+        currency: t.currency,
+        accountId: t.fromAccountId,
+        epochDay: t.epochDay,
+        note: feeNote(tx, t),
+        updatedAt: now,
+      };
       if (feeEntryId !== null) tx.update(entries).set(fee).where(eq(entries.id, feeEntryId)).run();
       else
         feeEntryId = tx
@@ -334,7 +394,8 @@ export function deleteTransfer(id: number): DeletedTransfer | undefined {
   return db.transaction((tx) => {
     const transfer = tx.delete(transfers).where(eq(transfers.id, id)).returning().get();
     if (!transfer) return undefined;
-    const fee = transfer.feeEntryId === null ? undefined : tx.delete(entries).where(eq(entries.id, transfer.feeEntryId)).returning().get();
+    const fee =
+      transfer.feeEntryId === null ? undefined : tx.delete(entries).where(eq(entries.id, transfer.feeEntryId)).returning().get();
     return { transfer, fee };
   });
 }
@@ -346,6 +407,68 @@ export function restoreTransfer(saved: DeletedTransfer): void {
       .values({ ...saved.transfer, feeEntryId: saved.fee ? saved.transfer.feeEntryId : null })
       .onConflictDoNothing()
       .run();
+  });
+}
+
+// ─── First-time setup ───────────────────────────────────────────────────────
+
+/** The choices on "Set up your accounts" (common in Bangladesh; any can be renamed later). */
+export const ACCOUNT_PRESETS: AccountInput[] = [
+  { name: 'bKash', kind: 'MOBILE', icon: 'cellphone', color: '#E2136E' },
+  { name: 'Nagad', kind: 'MOBILE', icon: 'cellphone', color: '#F15A22' },
+  { name: 'Rocket', kind: 'MOBILE', icon: 'cellphone', color: '#8C3494' },
+  { name: 'Bank', kind: 'BANK', icon: 'bank', color: '#2F80ED' },
+  { name: 'Card', kind: 'OTHER', icon: 'credit-card', color: '#4A4540' },
+];
+
+/** One line of the setup: an account that exists (`accountId`) or a new one (`input`), and what it holds now (null = leave it). */
+export type SetupItem = { accountId?: number; input?: AccountInput; balance: number | null };
+export type SetupResult = { accountIds: number[]; adjustmentIds: number[] };
+
+/**
+ * Creates the ticked accounts and records what each holds now, all at once.
+ * The amounts are saved as corrections on `epochDay` (like Set balance), so
+ * they change the balance but aren't income.
+ */
+export function setUpAccounts(items: SetupItem[], currency: string, epochDay: number, now: number = Date.now()): SetupResult {
+  return db.transaction((tx) => {
+    const accountIds: number[] = [];
+    const adjustmentIds: number[] = [];
+    for (const item of items) {
+      if (item.balance !== null && (!Number.isSafeInteger(item.balance) || item.balance < 0))
+        throw new AccountError('Type what each account holds now.');
+      let id = item.accountId;
+      if (id === undefined) {
+        if (!item.input) continue;
+        id = insertAccount(tx, item.input, now);
+        accountIds.push(id);
+      } else if (!getAccount(tx, id)) throw new AccountError('This account no longer exists.');
+      if (item.balance === null) continue;
+      const diff = item.balance - accountBalance(id, currency, epochDay);
+      if (diff === 0) continue;
+      adjustmentIds.push(
+        tx
+          .insert(adjustments)
+          .values({ accountId: id, amount: diff, currency, epochDay, note: 'Starting balance', createdAt: now })
+          .returning({ id: adjustments.id })
+          .get().id,
+      );
+    }
+    return { accountIds, adjustmentIds };
+  });
+}
+
+/** Undo for setUpAccounts: removes what it added. */
+export function undoSetUp(result: SetupResult): void {
+  db.transaction((tx) => {
+    for (const id of result.adjustmentIds) tx.delete(adjustments).where(eq(adjustments.id, id)).run();
+    for (const id of result.accountIds) {
+      const used = tx.all<{ n: number }>(sql`
+        SELECT (SELECT count(*) FROM entries WHERE account_id = ${id}) + (SELECT count(*) FROM loan_entries WHERE account_id = ${id})
+             + (SELECT count(*) FROM transfers WHERE from_account_id = ${id} OR to_account_id = ${id})
+             + (SELECT count(*) FROM adjustments WHERE account_id = ${id}) AS n`)[0]?.n;
+      if (!used) tx.delete(accounts).where(eq(accounts.id, id)).run();
+    }
   });
 }
 
@@ -368,7 +491,11 @@ export function setBalance(
   const current = accountBalance(accountId, currency, epochDay);
   const diff = target - current;
   if (diff === 0) return null;
-  return db.insert(adjustments).values({ accountId, amount: diff, currency, epochDay, note: null, createdAt: now }).returning().get();
+  return db
+    .insert(adjustments)
+    .values({ accountId, amount: diff, currency, epochDay, note: null, createdAt: now })
+    .returning()
+    .get();
 }
 
 export function deleteAdjustment(id: number): Adjustment | undefined {

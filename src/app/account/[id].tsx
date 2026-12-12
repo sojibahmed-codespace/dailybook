@@ -14,7 +14,7 @@ import { PeriodPicker } from '@/components/stats/PeriodPicker';
 import { deleteAdjustment, findAccount, listActiveAccounts, restoreAdjustment, setBalance } from '@/db/accounts';
 import { type TableName, useLiveQuery } from '@/db/live';
 import { type AccountActivityRow, accountActivity, accountBalance } from '@/db/queries';
-import type { AccountKind } from '@/db/schema';
+import { KIND_LABEL } from '@/lib/accountKinds';
 import { getCurrency } from '@/lib/currency';
 import { relativeDayLabel, today } from '@/lib/date';
 import { normalizeAmountText } from '@/lib/keypad';
@@ -32,13 +32,6 @@ function openRow(r: AccountActivityRow) {
   if (r.kind === 'transfer-in' || r.kind === 'transfer-out') router.push({ pathname: '/transfer', params: { id: String(r.id) } });
   else if (r.kind === 'loan') router.push({ pathname: '/loan-edit', params: { id: String(r.id) } });
 }
-
-const KIND_LABEL: Record<AccountKind, string> = {
-  CASH: 'Cash in hand',
-  MOBILE: 'Mobile wallet',
-  BANK: 'Bank account',
-  OTHER: 'Account',
-};
 
 /** One account: its balance, what came in and went out in a period, and Set balance. */
 export default function AccountScreen() {
@@ -132,6 +125,11 @@ export default function AccountScreen() {
             {archived ? ' · archived' : ''}
           </AppText>
         </View>
+        <IconButton
+          icon="pencil-outline"
+          label={`Edit ${account.name}`}
+          onPress={() => router.push({ pathname: '/account-edit', params: { id: String(account.id) } })}
+        />
       </View>
 
       <ScrollView
