@@ -1,4 +1,3 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import {
@@ -14,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon, type IconName } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { Tabs } from '@/components/home/Tabs';
@@ -88,7 +88,7 @@ export default function CategoryEditScreen() {
 
   /** Keeps the search box and its results above the keyboard. */
   function showIconSection() {
-    scroller.current?.scrollTo({ y: Math.max(0, iconSectionY.current - insets.top - 8), animated: true });
+    scroller.current?.scrollTo({ y: Math.max(0, iconSectionY.current - 8), animated: true });
   }
 
   function chooseIcon(next: string, emoji: boolean) {
@@ -173,19 +173,18 @@ export default function CategoryEditScreen() {
     // The keyboard pushes the Save bar up and shrinks the scroll area, so nothing being typed is hidden.
     // The offset stops the nav-bar height being counted twice (the bar below already pads for it).
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} style={[styles.root, { backgroundColor: t.c.bg }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 8 }]}>
+        <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
+        <AppText variant="heading" accessibilityRole="header">
+          {existing ? 'Edit category' : 'New category'}
+        </AppText>
+      </View>
       <ScrollView
         ref={scroller}
         style={styles.root}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: 24 }]}
+        contentContainerStyle={[styles.content, { paddingTop: 4, paddingBottom: 24 }]}
       >
-        <View style={styles.header}>
-          <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
-          <AppText variant="heading" accessibilityRole="header">
-            {existing ? 'Edit category' : 'New category'}
-          </AppText>
-        </View>
-
         {/* Live preview, as it will look in lists and the Add sheet. */}
         <View style={[styles.preview, { backgroundColor: t.c.surface, borderRadius: t.radius.card }]}>
           <CategoryIcon icon={icon} isEmoji={isEmoji} color={color} size={64} />
@@ -250,7 +249,7 @@ export default function CategoryEditScreen() {
                 >
                   {/* The thin outline keeps dark colours visible on the dark theme. */}
                   <View style={[styles.swatch, { backgroundColor: c, borderColor: t.c.textFaint }]}>
-                    {on ? <MaterialCommunityIcons name="check" size={18} color={readableOn(c)} /> : null}
+                    {on ? <Icon name="check" size={18} color={readableOn(c)} /> : null}
                   </View>
                 </Pressable>
               );
@@ -275,7 +274,7 @@ export default function CategoryEditScreen() {
           {tab === 'icons' ? (
             <>
               <View style={[styles.searchBox, { backgroundColor: t.c.surface, borderRadius: t.radius.tile }]}>
-                <MaterialCommunityIcons name="magnify" size={20} color={t.c.textMuted} />
+                <Icon name="magnify" size={20} color={t.c.textMuted} />
                 <TextInput
                   value={search}
                   onChangeText={setSearch}
@@ -309,8 +308,8 @@ export default function CategoryEditScreen() {
                         },
                       ]}
                     >
-                      <MaterialCommunityIcons
-                        name={i.name as keyof typeof MaterialCommunityIcons.glyphMap}
+                      <Icon
+                        name={i.name as IconName}
                         size={Math.round(cell * 0.46)}
                         color={on ? readableOn(color) : t.c.text}
                       />
@@ -327,7 +326,7 @@ export default function CategoryEditScreen() {
           ) : (
             <>
               <View style={[styles.searchBox, { backgroundColor: t.c.surface, borderRadius: t.radius.tile }]}>
-                <MaterialCommunityIcons name="emoticon-outline" size={20} color={t.c.textMuted} />
+                <Icon name="emoticon-outline" size={20} color={t.c.textMuted} />
                 <TextInput
                   value={emojiText}
                   onChangeText={(v) => {
@@ -381,7 +380,7 @@ export default function CategoryEditScreen() {
                   Archived: hidden from the Add sheet. Its entries still show it.
                 </AppText>
                 <Pressable onPress={restore} accessibilityRole="button" style={[styles.dangerBtn, { borderColor: t.c.border, borderRadius: t.radius.pill }]}>
-                  <MaterialCommunityIcons name="archive-arrow-up-outline" size={20} color={t.c.text} />
+                  <Icon name="archive-arrow-up-outline" size={20} color={t.c.text} />
                   <AppText variant="label" style={styles.bold}>
                     Restore category
                   </AppText>
@@ -399,7 +398,7 @@ export default function CategoryEditScreen() {
                   accessibilityRole="button"
                   style={[styles.dangerBtn, { borderColor: t.c.expense, borderRadius: t.radius.pill }]}
                 >
-                  <MaterialCommunityIcons name={usedBy > 0 ? 'archive-outline' : 'trash-can-outline'} size={20} color={t.c.expense} />
+                  <Icon name={usedBy > 0 ? 'archive-outline' : 'trash-can-outline'} size={20} color={t.c.expense} />
                   <AppText variant="label" color={t.c.expense} style={styles.bold}>
                     {usedBy > 0 ? 'Archive category' : 'Delete category'}
                   </AppText>

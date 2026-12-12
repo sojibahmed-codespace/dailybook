@@ -69,7 +69,7 @@ Developer: MERN background, a little React Native.
 - Commas count as a decimal point; `+` and `−` sums still work if the keyboard has those keys.
 - Date chip opens **Android's own date picker** (weeks start Saturday, "Today" button, no future days); the chip turns dark for a back-dated entry. Replaced our in-sheet calendar, which made the sheet tall and pushed Save down. The note is typed right in its chip.
 - Every save, edit and delete shows an Undo bar for 5 seconds.
-- Recent list: tap a row to edit it; swipe left to delete it. TalkBack users get a "Delete" action on each row.
+- Recent list (last 7 days, each day with what was spent and the balance at its end): tap a row to edit it; swipe left to delete it. TalkBack users get a "Delete" action on each row.
 - Edit sheet has a delete button; if the entry was deleted meanwhile it says so instead of showing an empty form.
 - Tests: 62, including add / edit / delete / undo and the last-used category against real SQLite.
 - Still to measure on the Y11: sheet open time (target 150 ms) and the note field with the phone keyboard.
@@ -118,6 +118,31 @@ Developer: MERN background, a little React Native.
 - **Done when "Export → wipe → import gives identical data": passed.** A test compares every row of every table, as SQLite stores it, before the backup and after wipe + restore (including an archived category, an emoji category, notes with quotes and emoji, several currencies, a negative date). In the browser with the CoinPie data: back up → delete all → restore gives the same Home and Loans numbers, and a second backup holds exactly the same data as the first.
 - No new native packages: saving uses expo-file-system (already in the app) and Android's own folder picker.
 - Tests: 144.
+
+### After Phase 6: polish from the first phone build
+
+- **Fixed headers:** every screen's top bar (back button, title, menu) stays in place while the page scrolls.
+- **Add sheet:** categories are a 4-column grid that scrolls up and down (two rows plus the top of a third show), instead of a sideways strip.
+- **Daybook's own identity:** a logo (orange tile, notebook with a bookmark) used for the app icon, the Android adaptive and themed icons, the splash screen and a new welcome screen. The welcome no longer mentions CoinPie; it has the logo, "Your money, day by day", four short points and a link to restore a Daybook backup. The CoinPie import stays in Menu and Settings.
+- **Smaller and faster:** the icon font went from 1.3 MB (all ~7,000 icons) to 19 KB (the ~140 used), so less to load at every start; the app code went from 5.33 MB to 5.16 MB; bundled assets from 1.4 MB to 140 KB; the launcher icon file from 393 KB to 31 KB. Release builds already use R8 minify, resource shrinking and phone CPUs only.
+
+### Second polish round
+
+- **Add sheet:** the category grid has no fixed height any more; every category shows and the sheet grows to fit. (If a very long list plus the open keyboard is taller than the screen, close the keyboard to reach Save, or press the keyboard's ✓ key, which saves.)
+- **Animated charts** (Reanimated, on the UI thread, so smooth on the Y11): bars grow up from the baseline one after another (about half a second), slide to their new height when the numbers change, and the average line fades in after them. The donut sweeps round clockwise from 12 o'clock whenever its numbers change (another month, a new entry, Expenses ↔ Income). Android's "Remove animations" setting turns them off.
+- **Category detail from the Categories list:** tapping a category in Menu → Categories now opens its detail page (total, change, bars, entries by day, with week / month / year / custom). The pencil there opens the editor. Archived categories open their detail page too.
+
+### Third polish round
+
+- **Today card** on Home, between the month breakdown and Recent (current month only): what was spent and earned today, how many entries, and how today's spending compares with the average of the 7 days before. One SQL query covers all of it (`dayStats`: conditional sums over 8 days, using the `entries_day` index).
+- **Recent shows the last 7 days** (today and the 6 days before; for a past month, its last 7 days). No row limit is needed any more, so the old "latest 60 entries" note is gone.
+- **Each day in Recent shows its totals:** "Spent ৳X" in orange and "Balance ৳Y", the balance at the end of that day (loans included, the same figure as the Home Balance on the last day). `closingBalances` works it out from the balance before the 7 days plus each day's net.
+
+### Fourth polish round
+
+- **New logo** (the user's design): `assets/brand/daybook-logo-rounded.svg` (welcome screen, splash, favicon) and `daybook-logo-square.svg` (app icon). The adaptive icon is split into the gradient background and the white wallet mark, drawn at 2/3 size so round and squircle launchers show the whole logo; the monochrome layer gives Android 13+ themed icons. `scripts/render-brand.js` makes the PNGs; they were then re-saved with Pillow (all icons together are about 117 KB). In the app, `Logo.tsx` draws the same shapes with react-native-svg (the clasp hole is an even-odd cut, so no masks are needed).
+- **Name written "DayBook"** everywhere people read it (Home title, welcome, launcher label, messages). The backup file still says `"app": "Daybook"` so older backups keep restoring.
+- **Tap a donut slice** (Home and Statistics) to open that category's detail page, the same as tapping its row. The hole and the grey "other" slice do nothing. Hit-testing is a small pure function (`src/lib/donutHit.ts`) and uses screen coordinates, because the ring's SVG is rotated.
 
 ### Spikes (small experiments in week 1 before committing)
 

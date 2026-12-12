@@ -59,26 +59,25 @@ export default function CategoryDetailScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: t.c.bg }]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }]}>
-        <View style={styles.header}>
-          <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
-          <CategoryIcon icon={category.icon} isEmoji={category.isEmoji} color={category.color} size={40} />
-          <View style={styles.grow}>
-            <AppText variant="heading" accessibilityRole="header" numberOfLines={1}>
-              {category.name}
-            </AppText>
-            <AppText variant="small" color={t.c.textMuted}>
-              {isExpense ? 'Expense' : 'Income'}
-              {category.archivedAt !== null ? ' · archived' : ''}
-            </AppText>
-          </View>
-          <IconButton
-            icon="pencil-outline"
-            label={`Edit ${category.name}`}
-            onPress={() => router.push({ pathname: '/category-edit', params: { id: String(category.id) } })}
-          />
+      <View style={[styles.header, { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 8 }]}>
+        <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
+        <CategoryIcon icon={category.icon} isEmoji={category.isEmoji} color={category.color} size={40} />
+        <View style={styles.grow}>
+          <AppText variant="heading" accessibilityRole="header" numberOfLines={1}>
+            {category.name}
+          </AppText>
+          <AppText variant="small" color={t.c.textMuted}>
+            {isExpense ? 'Expense' : 'Income'}
+            {category.archivedAt !== null ? ' · archived' : ''}
+          </AppText>
         </View>
-
+        <IconButton
+          icon="pencil-outline"
+          label={`Edit ${category.name}`}
+          onPress={() => router.push({ pathname: '/category-edit', params: { id: String(category.id) } })}
+        />
+      </View>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: 4, paddingBottom: insets.bottom + 32 }]}>
         <PeriodPicker period={period} onChange={setPeriod} />
         <CurrencyChips currencies={currencies} value={currency} onChange={setCurrency} />
 

@@ -1,16 +1,14 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Haptics from 'expo-haptics';
 import { memo, useMemo, useRef, useState } from 'react';
 import {
   Keyboard,
   Pressable,
-  type ScrollViewInstance,
   StyleSheet,
   useWindowDimensions,
   View,
 } from 'react-native';
-import { ScrollView } from 'react-native-gesture-handler';
 
+import { Icon, type IconName } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { IconButton } from '@/components/IconButton';
@@ -206,13 +204,13 @@ function EntryForm({ init, onClose }: { init: NonNullable<ReturnType<typeof init
         ) : null}
       </Pressable>
 
-      <CategoryStrip categories={cats} selectedId={categoryId} onSelect={setCategoryId} />
+      <CategoryGrid categories={cats} selectedId={categoryId} onSelect={setCategoryId} />
 
       <View style={styles.chips}>
         {/* Dark when the entry isn't for today, so a back-dated entry stands out. */}
         <Chip icon="calendar-blank-outline" label={relativeDayLabel(day)} active={day !== today()} onPress={chooseDate} />
         <View style={[styles.noteChip, { borderRadius: t.radius.full, backgroundColor: t.c.surface }]}>
-          <MaterialCommunityIcons name="note-text-outline" size={18} color={t.c.textMuted} />
+          <Icon name="note-text-outline" size={18} color={t.c.textMuted} />
           <SheetTextInput
             value={note}
             onChangeText={setNote}
@@ -272,8 +270,10 @@ function TypeSwitch({ value, onChange }: { value: EntryType; onChange: (v: Entry
   );
 }
 
-/** Two rows of categories that scroll sideways when there are more than 8. */
-function CategoryStrip({
+const COLUMNS = 4;
+
+/** Every category in a grid of 4 columns, as tall as it needs to be. */
+function CategoryGrid({
   categories,
   selectedId,
   onSelect,
@@ -284,27 +284,7 @@ function CategoryStrip({
 }) {
   const t = useTheme();
   const { width } = useWindowDimensions();
-  const scrolls = categories.length > 8;
-  // Show a slice of the next column so it's clear the row scrolls.
-  const colWidth = Math.floor((Math.min(width, 520) - 40) / (scrolls ? 4.4 : 4));
-  // Fill the top row left to right, then the bottom row, like a grid.
-  const count = Math.max(4, Math.ceil(categories.length / 2));
-  const columns: Category[][] = [];
-  for (let i = 0; i < count; i++) {
-    columns.push([categories[i], categories[i + count]].filter((c): c is Category => c !== undefined));
-  }
-
-  // Bring the selected category into view once, when the sheet opens (an
-  // edited entry's category may be far along the row).
-  const scroller = useRef<ScrollViewInstance>(null);
-  const didScroll = useRef(false);
-  const onContentSizeChange = () => {
-    if (didScroll.current || !scrolls) return;
-    didScroll.current = true;
-    const index = categories.findIndex((c) => c.id === selectedId);
-    const column = index < 0 ? 0 : index % count;
-    if (column > 3) scroller.current?.scrollTo({ x: (column - 3) * colWidth + colWidth * 0.4, animated: false });
-  };
+  const cellWidth = Math.floor((Math.min(width, 520) - 40 + 8) / COLUMNS);
 
   if (categories.length === 0) {
     return (
@@ -314,39 +294,28 @@ function CategoryStrip({
     );
   }
   return (
-    <ScrollView
-      ref={scroller}
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      scrollEnabled={scrolls}
-      onContentSizeChange={onContentSizeChange}
-      style={styles.strip}
-    >
-      {columns.map((col, i) => (
-        <View key={col[0]?.id ?? `empty-${i}`} style={{ width: colWidth }}>
-          {col.map((c) => {
-            const selected = c.id === selectedId;
-            return (
-              <Pressable
-                key={c.id}
-                onPress={() => onSelect(c.id)}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                accessibilityLabel={c.name}
-                style={[styles.cat, selected && { backgroundColor: t.c.surfaceSunken, borderRadius: t.radius.tile }]}
-              >
-                <View style={[styles.ring, { borderColor: selected ? c.color : 'transparent', borderRadius: t.radius.tile + 3 }]}>
-                  <CategoryIcon icon={c.icon} isEmoji={c.isEmoji} color={c.color} size={38} />
-                </View>
-                <AppText variant="small" numberOfLines={1} style={selected ? styles.bold : null}>
-                  {c.name}
-                </AppText>
-              </Pressable>
-            );
-          })}
-        </View>
-      ))}
-    </ScrollView>
+    <View style={styles.grid} accessibilityRole="radiogroup">
+      {categories.map((c) => {
+        const selected = c.id === selectedId;
+        return (
+          <Pressable
+            key={c.id}
+            onPress={() => onSelect(c.id)}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: selected }}
+            accessibilityLabel={c.name}
+            style={[styles.cat, { width: cellWidth }, selected && { backgroundColor: t.c.surfaceSunken, borderRadius: t.radius.tile }]}
+          >
+            <View style={[styles.ring, { borderColor: selected ? c.color : 'transparent', borderRadius: t.radius.tile + 3 }]}>
+              <CategoryIcon icon={c.icon} isEmoji={c.isEmoji} color={c.color} size={38} />
+            </View>
+            <AppText variant="small" numberOfLines={1} style={selected ? styles.bold : null}>
+              {c.name}
+            </AppText>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 
@@ -358,7 +327,7 @@ function Chip({
   grow,
   onPress,
 }: {
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  icon: IconName;
   label: string;
   active: boolean;
   muted?: boolean;
@@ -376,7 +345,7 @@ function Chip({
         { borderRadius: t.radius.full, backgroundColor: active ? t.c.ink : t.c.surface },
       ]}
     >
-      <MaterialCommunityIcons name={icon} size={18} color={active ? t.c.onInk : t.c.textMuted} />
+      <Icon name={icon} size={18} color={active ? t.c.onInk : t.c.textMuted} />
       <AppText variant="label" numberOfLines={1} style={styles.shrink} color={active ? t.c.onInk : muted ? t.c.textMuted : t.c.text}>
         {label}
       </AppText>
@@ -391,8 +360,8 @@ const styles = StyleSheet.create({
   switchItem: { paddingHorizontal: 18, height: 38, justifyContent: 'center' },
   bold: { fontWeight: '700' },
   amount: { borderWidth: 2, paddingHorizontal: 18, paddingVertical: 8, minHeight: 66, justifyContent: 'center' },
-  strip: { flexGrow: 0, marginHorizontal: -4 },
-  cat: { alignItems: 'center', gap: 2, paddingVertical: 4, marginHorizontal: 2 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
+  cat: { alignItems: 'center', justifyContent: 'center', gap: 2, paddingHorizontal: 2, paddingVertical: 4 },
   ring: { borderWidth: 2, padding: 1 },
   chips: { flexDirection: 'row', gap: 8 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 38 },

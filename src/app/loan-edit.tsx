@@ -1,4 +1,3 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
@@ -14,6 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
 import { Tabs } from '@/components/home/Tabs';
@@ -194,19 +194,18 @@ export default function LoanEditScreen() {
 
   return (
     <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={-insets.bottom} style={[styles.root, { backgroundColor: t.c.bg }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 8 }]}>
+        <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
+        <AppText variant="heading" accessibilityRole="header" style={styles.grow}>
+          {original ? 'Edit record' : 'Lend or borrow'}
+        </AppText>
+        {original ? <IconButton icon="trash-can-outline" label="Delete record" onPress={remove} /> : null}
+      </View>
       <ScrollView
         style={styles.root}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: 24 }]}
+        contentContainerStyle={[styles.content, { paddingTop: 4, paddingBottom: 24 }]}
       >
-        <View style={styles.header}>
-          <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
-          <AppText variant="heading" accessibilityRole="header" style={styles.grow}>
-            {original ? 'Edit record' : 'Lend or borrow'}
-          </AppText>
-          {original ? <IconButton icon="trash-can-outline" label="Delete record" onPress={remove} /> : null}
-        </View>
-
         <Tabs tabs={DIRS} value={dir} onChange={setDir} />
         <AppText variant="small" color={t.c.textMuted}>
           {dir === 'GAVE'
@@ -252,7 +251,7 @@ export default function LoanEditScreen() {
             accessibilityRole="button"
             style={[styles.chip, { backgroundColor: t.c.surface, borderRadius: t.radius.full }]}
           >
-            <MaterialCommunityIcons name="check-all" size={18} color={t.c.text} />
+            <Icon name="check-all" size={18} color={t.c.text} />
             <AppText variant="small">Full amount {formatMoney(Math.abs(before), currency)}</AppText>
           </Pressable>
         ) : null}
@@ -322,7 +321,7 @@ export default function LoanEditScreen() {
                     accessibilityRole="button"
                     style={[styles.personChip, { backgroundColor: t.c.ink, borderRadius: t.radius.full }]}
                   >
-                    <MaterialCommunityIcons name="account-plus-outline" size={20} color={t.c.onInk} />
+                    <Icon name="account-plus-outline" size={20} color={t.c.onInk} />
                     <AppText variant="small" color={t.c.onInk} numberOfLines={1} style={styles.chipName}>
                       Add “{query.trim()}”
                     </AppText>
@@ -348,13 +347,13 @@ export default function LoanEditScreen() {
             accessibilityLabel={`Date: ${formatDay(day)}. Change`}
             style={[styles.chip, { backgroundColor: day !== today() ? t.c.ink : t.c.surface, borderRadius: t.radius.full }]}
           >
-            <MaterialCommunityIcons name="calendar-blank-outline" size={18} color={day !== today() ? t.c.onInk : t.c.text} />
+            <Icon name="calendar-blank-outline" size={18} color={day !== today() ? t.c.onInk : t.c.text} />
             <AppText variant="small" color={day !== today() ? t.c.onInk : t.c.text}>
               {day === today() ? 'Today' : formatDay(day)}
             </AppText>
           </Pressable>
           <View style={[styles.noteBox, { backgroundColor: t.c.surface, borderRadius: t.radius.full }]}>
-            <MaterialCommunityIcons name="note-text-outline" size={18} color={t.c.textMuted} />
+            <Icon name="note-text-outline" size={18} color={t.c.textMuted} />
             <TextInput
               value={note}
               onChangeText={setNote}
@@ -369,7 +368,7 @@ export default function LoanEditScreen() {
 
         {person && after !== null ? (
           <View style={[styles.after, { backgroundColor: t.c.surfaceSunken, borderRadius: t.radius.tile }]}>
-            <MaterialCommunityIcons name="scale-balance" size={18} color={t.c.textMuted} />
+            <Icon name="scale-balance" size={18} color={t.c.textMuted} />
             <AppText variant="small" style={styles.grow}>
               {afterText(person.name, after, currency)}
             </AppText>

@@ -1,7 +1,7 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { Tabs } from '@/components/home/Tabs';
 import { IconButton } from '@/components/IconButton';
@@ -93,7 +93,7 @@ function DayChip({ label, day, onPress }: { label: string; day: number; onPress:
         <AppText variant="label" numberOfLines={1} style={styles.bold}>
           {formatDay(day)}
         </AppText>
-        <MaterialCommunityIcons name="calendar-blank-outline" size={16} color={t.c.textMuted} />
+        <Icon name="calendar-blank-outline" size={16} color={t.c.textMuted} />
       </View>
     </Pressable>
   );

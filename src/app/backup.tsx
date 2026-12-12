@@ -1,10 +1,10 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
 import { AccessibilityInfo, ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon, type IconName } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { IconButton } from '@/components/IconButton';
 import { PillButton } from '@/components/PillButton';
@@ -49,13 +49,13 @@ export default function BackupScreen() {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.root, { backgroundColor: t.c.bg }]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 120 }]}>
-        <View style={styles.header}>
-          <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
-          <AppText variant="heading" accessibilityRole="header">
-            Back up & restore
-          </AppText>
-        </View>
+      <View style={[styles.header, { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 8 }]}>
+        <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
+        <AppText variant="heading" accessibilityRole="header">
+          Back up & restore
+        </AppText>
+      </View>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: 4, paddingBottom: insets.bottom + 120 }]}>
         <BackupCard />
         <RestoreCard />
         <DeleteCard />
@@ -106,7 +106,7 @@ function BackupCard() {
         or an email to yourself, so a lost phone doesn’t mean lost data.
       </AppText>
       <View style={[styles.status, { backgroundColor: t.c.surfaceSunken, borderRadius: t.radius.tile }]}>
-        <MaterialCommunityIcons name={last ? 'check-circle-outline' : 'alert-circle-outline'} size={20} color={last ? t.c.income : t.c.expense} />
+        <Icon name={last ? 'check-circle-outline' : 'alert-circle-outline'} size={20} color={last ? t.c.income : t.c.expense} />
         <View style={{ flex: 1 }}>
           {last ? (
             <>
@@ -125,7 +125,7 @@ function BackupCard() {
       </View>
       {android && !folder ? (
         <AppText variant="small" color={t.c.textMuted}>
-          You’ll pick a folder the first time. Download is a good choice; Daybook remembers it.
+          You’ll pick a folder the first time. Download is a good choice; DayBook remembers it.
         </AppText>
       ) : null}
       {error ? <ErrorLine text={error} /> : null}
@@ -185,7 +185,7 @@ function RestoreIntro({ error, coinPie, onPick }: { error?: string; coinPie?: bo
   return (
     <>
       <AppText color={t.c.textMuted}>
-        Pick a Daybook backup file. You’ll see what’s in it before anything changes.
+        Pick a DayBook backup file. You’ll see what’s in it before anything changes.
       </AppText>
       {error ? <ErrorLine text={error} /> : null}
       {coinPie ? <PillButton label="Open CoinPie import" icon="tray-arrow-down" onPress={() => router.push('/import')} /> : null}
@@ -263,11 +263,11 @@ function RestorePreview({
         </AppText>
       ) : null}
       <View style={[styles.status, { backgroundColor: t.c.surfaceSunken, borderRadius: t.radius.tile }]}>
-        <MaterialCommunityIcons name="alert-outline" size={20} color={t.c.expense} />
+        <Icon name="alert-outline" size={20} color={t.c.expense} />
         <AppText variant="small" style={{ flex: 1 }}>
           {existing > 0
-            ? `This replaces everything in Daybook now, including your ${existing} ${existing === 1 ? 'entry' : 'entries'}. Your settings come from the backup too.`
-            : 'This replaces everything in Daybook now. Your settings come from the backup too.'}
+            ? `This replaces everything in DayBook now, including your ${existing} ${existing === 1 ? 'entry' : 'entries'}. Your settings come from the backup too.`
+            : 'This replaces everything in DayBook now. Your settings come from the backup too.'}
         </AppText>
       </View>
       <PillButton label="Replace my data with this backup" icon="backup-restore" onPress={run} />
@@ -281,7 +281,7 @@ function RestoreDone({ entries, onAgain }: { entries: number; onAgain: () => voi
   return (
     <>
       <View style={styles.doneRow}>
-        <MaterialCommunityIcons name="check-circle" size={28} color={t.c.income} />
+        <Icon name="check-circle" size={28} color={t.c.income} />
         <AppText variant="label" style={[styles.bold, { flex: 1 }]}>
           Restored {entries} {entries === 1 ? 'entry' : 'entries'}
         </AppText>
@@ -344,12 +344,12 @@ function DeleteCard() {
 
 /* ------------------------------------------------------------ bits */
 
-function Card({ icon, title, children }: { icon: keyof typeof MaterialCommunityIcons.glyphMap; title: string; children: ReactNode }) {
+function Card({ icon, title, children }: { icon: IconName; title: string; children: ReactNode }) {
   const t = useTheme();
   return (
     <View style={[styles.card, { backgroundColor: t.c.surface, borderRadius: t.radius.card }]}>
       <View style={styles.cardTitle}>
-        <MaterialCommunityIcons name={icon} size={24} color={t.c.primary} />
+        <Icon name={icon} size={24} color={t.c.primary} />
         <AppText variant="heading" accessibilityRole="header">
           {title}
         </AppText>
@@ -375,7 +375,7 @@ function ErrorLine({ text }: { text: string }) {
   const t = useTheme();
   return (
     <View style={[styles.status, { backgroundColor: t.c.surfaceSunken, borderRadius: t.radius.tile }]}>
-      <MaterialCommunityIcons name="alert-circle-outline" size={20} color={t.c.expense} />
+      <Icon name="alert-circle-outline" size={20} color={t.c.expense} />
       <AppText variant="label" style={{ flex: 1 }}>
         {text}
       </AppText>

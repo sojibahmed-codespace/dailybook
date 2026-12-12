@@ -1,10 +1,10 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Constants from 'expo-constants';
 import { type Href, router } from 'expo-router';
 import { type ReactNode, useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon, type IconName } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { CategoryIcon } from '@/components/CategoryIcon';
 import { IconButton } from '@/components/IconButton';
@@ -19,7 +19,7 @@ import { formatMoment } from '@/lib/date';
 import { type ThemeMode, useSetting } from '@/storage/settings';
 import { useTheme } from '@/theme/ThemeProvider';
 
-const THEMES: { mode: ThemeMode; label: string; icon: keyof typeof MaterialCommunityIcons.glyphMap }[] = [
+const THEMES: { mode: ThemeMode; label: string; icon: IconName }[] = [
   { mode: 'system', label: 'System', icon: 'cellphone' },
   { mode: 'light', label: 'Light', icon: 'white-balance-sunny' },
   { mode: 'dark', label: 'Dark', icon: 'weather-night' },
@@ -34,14 +34,13 @@ export default function Settings() {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.root, { backgroundColor: t.c.bg }]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32 }]}>
-        <View style={styles.header}>
-          <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
-          <AppText variant="heading" accessibilityRole="header">
-            Settings
-          </AppText>
-        </View>
-
+      <View style={[styles.header, { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 8 }]}>
+        <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
+        <AppText variant="heading" accessibilityRole="header">
+          Settings
+        </AppText>
+      </View>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: 4, paddingBottom: insets.bottom + 32 }]}>
         <Section title="Appearance">
           <ThemePicker />
           <Divider />
@@ -60,7 +59,7 @@ export default function Settings() {
 
         <View style={styles.about}>
           <AppText variant="small" color={t.c.textMuted}>
-            Daybook {Constants.expoConfig?.version ?? ''}
+            DayBook {Constants.expoConfig?.version ?? ''}
           </AppText>
           <AppText variant="small" color={t.c.textFaint} style={{ textAlign: 'center' }}>
             Your data stays on this phone. Nothing is sent anywhere.
@@ -91,7 +90,7 @@ function ThemePicker() {
               accessibilityLabel={`${o.label} theme`}
               style={[styles.segment, { borderRadius: t.radius.full, backgroundColor: on ? t.c.ink : 'transparent' }]}
             >
-              <MaterialCommunityIcons name={o.icon} size={18} color={on ? t.c.onInk : t.c.textMuted} />
+              <Icon name={o.icon} size={18} color={on ? t.c.onInk : t.c.textMuted} />
               <AppText variant="label" color={on ? t.c.onInk : t.c.text}>
                 {o.label}
               </AppText>
@@ -193,7 +192,7 @@ function CurrencyPicker() {
             {cur.code} · {cur.name}
           </AppText>
         </View>
-        <MaterialCommunityIcons name={open ? 'chevron-up' : 'chevron-down'} size={22} color={t.c.textFaint} />
+        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={22} color={t.c.textFaint} />
       </Pressable>
       {open ? (
         <View style={styles.currencyList}>
@@ -224,7 +223,7 @@ function CurrencyPicker() {
                 <AppText variant="small" color={t.c.textMuted}>
                   {c.code}
                 </AppText>
-                <MaterialCommunityIcons name={on ? 'radiobox-marked' : 'radiobox-blank'} size={20} color={on ? t.c.primary : t.c.textFaint} />
+                <Icon name={on ? 'radiobox-marked' : 'radiobox-blank'} size={20} color={on ? t.c.primary : t.c.textFaint} />
               </Pressable>
             );
           })}
@@ -252,12 +251,12 @@ function BackupRow() {
   );
 }
 
-function LinkRow({ icon, title, detail, href, warn }: { icon: keyof typeof MaterialCommunityIcons.glyphMap; title: string; detail: string; href: Href; warn?: boolean }) {
+function LinkRow({ icon, title, detail, href, warn }: { icon: IconName; title: string; detail: string; href: Href; warn?: boolean }) {
   const t = useTheme();
   return (
     <Pressable onPress={() => router.push(href)} accessibilityRole="button" android_ripple={{ color: t.c.border }} style={styles.linkRow}>
       <View style={[styles.symbol, { backgroundColor: t.c.surfaceSunken, borderRadius: t.radius.tile }]}>
-        <MaterialCommunityIcons name={icon} size={22} color={t.c.text} />
+        <Icon name={icon} size={22} color={t.c.text} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <AppText variant="label" style={styles.bold}>
@@ -267,7 +266,7 @@ function LinkRow({ icon, title, detail, href, warn }: { icon: keyof typeof Mater
           {detail}
         </AppText>
       </View>
-      <MaterialCommunityIcons name="chevron-right" size={22} color={t.c.textFaint} />
+      <Icon name="chevron-right" size={22} color={t.c.textFaint} />
     </Pressable>
   );
 }

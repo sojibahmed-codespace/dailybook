@@ -1,7 +1,7 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { memo } from 'react';
 import { Text, View } from 'react-native';
 
+import { Icon, safeIconName } from '@/components/Icon';
 import { withAlpha } from '@/lib/color';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -24,8 +24,8 @@ export const CategoryIcon = memo(function CategoryIcon({ icon, isEmoji, color, s
       {isEmoji ? (
         <Text style={{ fontSize: size * 0.5 }}>{icon}</Text>
       ) : (
-        <MaterialCommunityIcons
-          name={icon as keyof typeof MaterialCommunityIcons.glyphMap}
+        <Icon
+          name={safeIconName(icon)}
           size={size * 0.5}
           color="#FFFFFF"
         />

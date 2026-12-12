@@ -1,9 +1,9 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { useCallback } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
 import { CurrencyChips, useCurrencyChoice } from '@/components/CurrencyChips';
@@ -29,14 +29,13 @@ export default function LoansScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: t.c.bg }]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 110 }]}>
-        <View style={styles.header}>
-          <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
-          <AppText variant="heading" accessibilityRole="header">
-            Lend & Borrow
-          </AppText>
-        </View>
-
+      <View style={[styles.header, { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 8 }]}>
+        <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
+        <AppText variant="heading" accessibilityRole="header">
+          Lend & Borrow
+        </AppText>
+      </View>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: 4, paddingBottom: insets.bottom + 110 }]}>
         <CurrencyChips currencies={currencies} value={currency} onChange={setCurrency} />
 
         <View style={[styles.totals, { backgroundColor: t.c.surface, borderRadius: t.radius.card }]}>
@@ -57,12 +56,12 @@ export default function LoansScreen() {
 
         {people.length === 0 ? (
           <View style={[styles.empty, { backgroundColor: t.c.surface, borderRadius: t.radius.card }]}>
-            <MaterialCommunityIcons name="account-cash-outline" size={40} color={t.c.textMuted} />
+            <Icon name="account-cash-outline" size={40} color={t.c.textMuted} />
             <AppText variant="label" style={styles.bold}>
               No loans yet
             </AppText>
             <AppText variant="small" color={t.c.textMuted} style={styles.centerText}>
-              When you lend money to someone, or borrow it, note it here. Daybook keeps a running balance with each person.
+              When you lend money to someone, or borrow it, note it here. DayBook keeps a running balance with each person.
             </AppText>
           </View>
         ) : null}
@@ -77,7 +76,7 @@ export default function LoansScreen() {
           accessibilityRole="button"
           style={[styles.action, { backgroundColor: t.c.ink, borderRadius: t.radius.pill }]}
         >
-          <MaterialCommunityIcons name="arrow-top-right" size={20} color={t.c.onInk} />
+          <Icon name="arrow-top-right" size={20} color={t.c.onInk} />
           <AppText variant="label" color={t.c.onInk} style={styles.bold}>
             I gave
           </AppText>
@@ -87,7 +86,7 @@ export default function LoansScreen() {
           accessibilityRole="button"
           style={[styles.action, { backgroundColor: t.c.ink, borderRadius: t.radius.pill }]}
         >
-          <MaterialCommunityIcons name="arrow-bottom-left" size={20} color={t.c.onInk} />
+          <Icon name="arrow-bottom-left" size={20} color={t.c.onInk} />
           <AppText variant="label" color={t.c.onInk} style={styles.bold}>
             I got
           </AppText>
@@ -133,7 +132,7 @@ function PeopleCard({ title, rows, muted }: { title: string; rows: PersonRow[]; 
                     <Money key={b.currency} minor={Math.abs(b.balance)} currency={b.currency} variant="label" color={b.balance > 0 ? t.c.income : t.c.expense} style={styles.bold} />
                   ))
                 ) : (
-                  <MaterialCommunityIcons name="check-circle-outline" size={22} color={t.c.textMuted} />
+                  <Icon name="check-circle-outline" size={22} color={t.c.textMuted} />
                 )}
                 {main ? (
                   <AppText variant="small" color={t.c.textMuted}>
@@ -141,7 +140,7 @@ function PeopleCard({ title, rows, muted }: { title: string; rows: PersonRow[]; 
                   </AppText>
                 ) : null}
               </View>
-              <MaterialCommunityIcons name="chevron-right" size={20} color={t.c.textFaint} />
+              <Icon name="chevron-right" size={20} color={t.c.textFaint} />
             </Pressable>
           );
         })}

@@ -62,9 +62,9 @@ function startWhenOnlyTab(): Promise<unknown> {
   return navigator.locks.request(TAB_LOCK, { ifAvailable: true }, async (lock) => {
     if (!lock) {
       showProblem(
-        'Close the other Daybook tab (or window) and this one starts by itself. ' +
+        'Close the other DayBook tab (or window) and this one starts by itself. ' +
           'The browser lets only one tab use the database at a time.',
-        'Daybook is already open in another tab',
+        'DayBook is already open in another tab',
       );
       // Wait until the other tab closes, then reload into a clean start.
       void navigator.locks.request(TAB_LOCK, () => window.location.reload());

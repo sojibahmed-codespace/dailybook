@@ -1,13 +1,13 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { type Href, router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon, type IconName } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { IconButton } from '@/components/IconButton';
 import { useTheme } from '@/theme/ThemeProvider';
 
-type Item = { icon: keyof typeof MaterialCommunityIcons.glyphMap; label: string; href?: Href };
+type Item = { icon: IconName; label: string; href?: Href };
 
 const ITEMS: Item[] = [
   { icon: 'shape-outline', label: 'Categories', href: '/categories' },
@@ -24,13 +24,13 @@ export default function Menu() {
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.root, { backgroundColor: t.c.bg }]}>
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
-        <View style={styles.header}>
-          <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
-          <AppText variant="heading" accessibilityRole="header">
-            Menu
-          </AppText>
-        </View>
+      <View style={[styles.header, { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 8 }]}>
+        <IconButton icon="arrow-left" label="Back" onPress={() => router.back()} />
+        <AppText variant="heading" accessibilityRole="header">
+          Menu
+        </AppText>
+      </View>
+      <ScrollView contentContainerStyle={[styles.content, { paddingTop: 4, paddingBottom: insets.bottom + 24 }]}>
         <View style={[styles.list, { backgroundColor: t.c.surface, borderRadius: t.radius.card }]}>
           {ITEMS.map((item) => {
             const href = item.href;
@@ -44,12 +44,12 @@ export default function Menu() {
                 android_ripple={{ color: t.c.border }}
                 style={styles.item}
               >
-                <MaterialCommunityIcons name={item.icon} size={24} color={href ? t.c.text : t.c.textFaint} />
+                <Icon name={item.icon} size={24} color={href ? t.c.text : t.c.textFaint} />
                 <AppText style={{ flex: 1 }} color={href ? t.c.text : t.c.textFaint}>
                   {item.label}
                 </AppText>
                 {href ? (
-                  <MaterialCommunityIcons name="chevron-right" size={22} color={t.c.textFaint} />
+                  <Icon name="chevron-right" size={22} color={t.c.textFaint} />
                 ) : (
                   <AppText variant="small" color={t.c.textFaint}>
                     Coming soon

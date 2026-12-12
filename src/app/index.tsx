@@ -13,6 +13,7 @@ import { BreakdownCard } from '@/components/home/BreakdownCard';
 import { PeriodSwitcher } from '@/components/home/PeriodSwitcher';
 import { RecentList } from '@/components/home/RecentList';
 import { SummaryCard } from '@/components/home/SummaryCard';
+import { TodayCard } from '@/components/home/TodayCard';
 import { WelcomeCard } from '@/components/home/WelcomeCard';
 import { IconButton } from '@/components/IconButton';
 import { useLiveQuery } from '@/db/live';
@@ -29,7 +30,8 @@ export default function Home() {
   const [mainCurrency] = useSetting('mainCurrency');
 
   // Which month is shown.
-  const now = fromEpochDay(today());
+  const todayDay = today();
+  const now = fromEpochDay(todayDay);
   const [ym, setYm] = useState({ year: now.year, month: now.month });
   const isCurrent = ym.year === now.year && ym.month === now.month;
   const range = useMemo(() => monthRange(ym.year, ym.month), [ym.year, ym.month]);
@@ -67,19 +69,23 @@ export default function Home() {
 
   return (
     <View style={[styles.root, { backgroundColor: t.c.bg }]} onLayout={onLayout}>
+      <View style={[styles.header, { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 8 }]}>
+        {/* The welcome screen shows the name large, so the bar keeps only the menu. */}
+        {anyData ? (
+          <AppText variant="title" accessibilityRole="header">
+            Day<AppText variant="title" color={t.c.primary}>Book</AppText>
+          </AppText>
+        ) : (
+          <View />
+        )}
+        <IconButton icon="menu" label="Menu" onPress={() => router.push('/menu')} />
+      </View>
       <ScrollView
         contentContainerStyle={[
           styles.content,
-          { paddingTop: insets.top + 12, paddingBottom: insets.bottom + BOTTOM_ACTIONS_HEIGHT + 16 },
+          { paddingTop: 4, paddingBottom: insets.bottom + BOTTOM_ACTIONS_HEIGHT + 16 },
         ]}
       >
-        <View style={styles.header}>
-          <AppText variant="title" accessibilityRole="header">
-            Day<AppText variant="title" color={t.c.primary}>book</AppText>
-          </AppText>
-          <IconButton icon="menu" label="Menu" onPress={() => router.push('/menu')} />
-        </View>
-
         {!anyData ? (
           <WelcomeCard />
         ) : (
@@ -116,7 +122,9 @@ export default function Home() {
 
             <SummaryCard summary={summary} currency={currency} previousMonthName={prevMonthName} />
             <BreakdownCard currency={currency} range={range} monthName={monthName} />
-            <RecentList currency={currency} range={range} onEdit={onEdit} />
+            {isCurrent ? <TodayCard currency={currency} day={todayDay} /> : null}
+            {/* A past month shows its own last 7 days. */}
+            <RecentList currency={currency} end={Math.min(todayDay, range.end)} today={todayDay} onEdit={onEdit} />
           </>
         )}
       </ScrollView>
@@ -142,6 +150,7 @@ export default function Home() {
           setRequest(null);
         }}
       >
+        {/* Grows with the content; scrolls only if it's taller than the space above the keyboard. */}
         <BottomSheetView style={{ paddingBottom: insets.bottom + 12 }}>
           {request ? <EntrySheet key={request.opened} request={request.value} onClose={closeSheet} /> : null}
         </BottomSheetView>

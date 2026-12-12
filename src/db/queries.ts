@@ -87,7 +87,12 @@ function typeFilter(type: 'EXPENSE' | 'INCOME', currency: string, range: DayRang
 }
 
 /** Total per day (days with nothing are left out), for the Statistics bars. */
-export function dailyTotals(type: 'EXPENSE' | 'INCOME', currency: string, range: DayRange, categoryId?: number): Map<number, number> {
+export function dailyTotals(
+  type: 'EXPENSE' | 'INCOME',
+  currency: string,
+  range: DayRange,
+  categoryId?: number,
+): Map<number, number> {
   const rows = db
     .select({ day: entries.epochDay, total: sumAmount })
     .from(entries)
@@ -114,14 +119,20 @@ export function categoryEntries(categoryId: number, currency: string, range: Day
   return db
     .select({ id: entries.id, amount: entries.amount, epochDay: entries.epochDay, note: entries.note })
     .from(entries)
-    .where(and(eq(entries.categoryId, categoryId), eq(entries.currency, currency), between(entries.epochDay, range.start, range.end)))
+    .where(
+      and(eq(entries.categoryId, categoryId), eq(entries.currency, currency), between(entries.epochDay, range.start, range.end)),
+    )
     .orderBy(desc(entries.epochDay), desc(entries.createdAt))
     .limit(limit)
     .all();
 }
 
 /** Recent entries in a period, newest first, with their category. */
-export function recentEntries(currency: string, range: DayRange, limit = 60) {
+/** How many days the Home "Recent" list covers. */
+export const RECENT_DAYS = 7;
+
+/** Every entry of the RECENT_DAYS days ending on `end`, newest first, with its category. */
+export function recentEntries(currency: string, end: number, days = RECENT_DAYS) {
   return db
     .select({
       id: entries.id,
@@ -136,15 +147,97 @@ export function recentEntries(currency: string, range: DayRange, limit = 60) {
     })
     .from(entries)
     .innerJoin(categories, eq(entries.categoryId, categories.id))
-    .where(and(eq(entries.currency, currency), between(entries.epochDay, range.start, range.end)))
+    .where(and(eq(entries.currency, currency), between(entries.epochDay, end - days + 1, end)))
     .orderBy(desc(entries.epochDay), desc(entries.createdAt))
-    .limit(limit)
     .all();
+}
+
+/**
+ * The balance at the end of each day from `start` to `end`: everything before
+ * `start` (loans included, like the Home balance) plus each day's net, added up
+ * day by day. Days with no money movement are left out of the map.
+ */
+export function closingBalances(currency: string, range: DayRange): Map<number, number> {
+  let running = netOf(
+    totals(
+      currency,
+      lt(entries.epochDay, range.start) as ReturnType<typeof between>,
+      lt(loanEntries.epochDay, range.start) as ReturnType<typeof between>,
+    ),
+  );
+  const net = new Map<number, number>();
+  const add = (day: number, amount: number) => net.set(day, (net.get(day) ?? 0) + amount);
+  db.select({
+    day: entries.epochDay,
+    total:
+      sql<number>`coalesce(sum(case when ${categories.type} = 'INCOME' then ${entries.amount} else -${entries.amount} end), 0)`.mapWith(
+        Number,
+      ),
+  })
+    .from(entries)
+    .innerJoin(categories, eq(entries.categoryId, categories.id))
+    .where(and(eq(entries.currency, currency), between(entries.epochDay, range.start, range.end)))
+    .groupBy(entries.epochDay)
+    .all()
+    .forEach((r) => add(r.day, r.total));
+  db.select({
+    day: loanEntries.epochDay,
+    total:
+      sql<number>`coalesce(sum(case when ${loanEntries.dir} = 'GOT' then ${loanEntries.amount} else -${loanEntries.amount} end), 0)`.mapWith(
+        Number,
+      ),
+  })
+    .from(loanEntries)
+    .where(and(eq(loanEntries.currency, currency), between(loanEntries.epochDay, range.start, range.end)))
+    .groupBy(loanEntries.epochDay)
+    .all()
+    .forEach((r) => add(r.day, r.total));
+
+  const out = new Map<number, number>();
+  for (const day of [...net.keys()].sort((a, b) => a - b)) out.set(day, (running += net.get(day)!));
+  return out;
+}
+
+export type DayStats = {
+  expense: number;
+  income: number;
+  /** Entries made on the day. */
+  count: number;
+  /** Average spent per day over the 7 days before it (0 when nothing was spent). */
+  weekAverage: number;
+};
+
+/** One day's totals and the week before it, in a single pass over 8 days of entries. */
+export function dayStats(currency: string, day: number): DayStats {
+  const onDay = sql`${entries.epochDay} = ${day}`;
+  const isExpense = sql`${categories.type} = 'EXPENSE'`;
+  const sumIf = (cond: ReturnType<typeof sql>) =>
+    sql<number>`coalesce(sum(case when ${cond} then ${entries.amount} end), 0)`.mapWith(Number);
+  const row = db
+    .select({
+      expense: sumIf(sql`${onDay} and ${isExpense}`),
+      income: sumIf(sql`${onDay} and ${categories.type} = 'INCOME'`),
+      count: sql<number>`count(case when ${onDay} then 1 end)`.mapWith(Number),
+      before: sumIf(sql`${entries.epochDay} < ${day} and ${isExpense}`),
+    })
+    .from(entries)
+    .innerJoin(categories, eq(entries.categoryId, categories.id))
+    .where(and(eq(entries.currency, currency), between(entries.epochDay, day - 7, day)))
+    .get();
+  return {
+    expense: row?.expense ?? 0,
+    income: row?.income ?? 0,
+    count: row?.count ?? 0,
+    weekAverage: Math.round((row?.before ?? 0) / 7),
+  };
 }
 
 /** Each person's balance (all time). Positive: they owe you. Negative: you owe them. Settled people are left out. */
 export function loanBalances(currency: string) {
-  const balance = sql<number>`coalesce(sum(case when ${loanEntries.dir} = 'GAVE' then ${loanEntries.amount} else -${loanEntries.amount} end), 0)`.mapWith(Number);
+  const balance =
+    sql<number>`coalesce(sum(case when ${loanEntries.dir} = 'GAVE' then ${loanEntries.amount} else -${loanEntries.amount} end), 0)`.mapWith(
+      Number,
+    );
   return db
     .select({ personId: people.id, name: people.name, balance })
     .from(loanEntries)
@@ -158,9 +251,7 @@ export function loanBalances(currency: string) {
 
 /** Currencies that have any data, main currency first. */
 export function currenciesInUse(main: string): string[] {
-  const rows = db.all<{ currency: string }>(
-    sql`SELECT currency FROM ${entries} UNION SELECT currency FROM ${loanEntries}`,
-  );
+  const rows = db.all<{ currency: string }>(sql`SELECT currency FROM ${entries} UNION SELECT currency FROM ${loanEntries}`);
   const list = rows.map((r) => r.currency).filter((c) => c !== main);
   return [main, ...list.sort()];
 }
@@ -177,8 +268,7 @@ export function activeCategories(type: 'EXPENSE' | 'INCOME') {
 /** True once there is any entry or loan, in any currency. */
 export function hasAnyData(): boolean {
   return (
-    (db.select({ n: count() }).from(entries).get()?.n ?? 0) > 0 ||
-    (db.select({ n: count() }).from(loanEntries).get()?.n ?? 0) > 0
+    (db.select({ n: count() }).from(entries).get()?.n ?? 0) > 0 || (db.select({ n: count() }).from(loanEntries).get()?.n ?? 0) > 0
   );
 }
 
@@ -209,7 +299,10 @@ export function insertTestEntries(n: number, around: number): number {
   }));
   db.transaction((tx) => {
     // SQLite limits variables per statement, so insert in chunks.
-    for (let i = 0; i < rows.length; i += 500) tx.insert(entries).values(rows.slice(i, i + 500)).run();
+    for (let i = 0; i < rows.length; i += 500)
+      tx.insert(entries)
+        .values(rows.slice(i, i + 500))
+        .run();
   });
   return n;
 }

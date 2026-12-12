@@ -174,20 +174,20 @@ export function parseDaybookBackup(text: string): ParseResult {
   try {
     root = JSON.parse(text);
   } catch {
-    return { ok: false, error: "This file isn't a Daybook backup (it isn't JSON)." };
+    return { ok: false, error: "This file isn't a DayBook backup (it isn't JSON)." };
   }
   if (typeof root !== 'object' || root === null || Array.isArray(root)) {
-    return { ok: false, error: "This file isn't a Daybook backup." };
+    return { ok: false, error: "This file isn't a DayBook backup." };
   }
   const o = root as Obj;
   if (o.app !== 'Daybook') {
     if (parseCoinPieBackup(text).ok) {
       return { ok: false, coinPie: true, error: 'This is a CoinPie backup. Use Import CoinPie backup to bring it in.' };
     }
-    return { ok: false, error: "This file isn't a Daybook backup." };
+    return { ok: false, error: "This file isn't a DayBook backup." };
   }
   if (typeof o.format !== 'number' || o.format > BACKUP_FORMAT) {
-    return { ok: false, error: 'This backup was made by a newer version of Daybook. Update the app, then try again.' };
+    return { ok: false, error: 'This backup was made by a newer version of DayBook. Update the app, then try again.' };
   }
 
   try {

@@ -48,12 +48,13 @@
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
     "web": "expo start --web",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
+    "icons": "node scripts/build-icons.mjs",
     "android:release": "expo run:android --variant release",
     "lint": "expo lint"
   },

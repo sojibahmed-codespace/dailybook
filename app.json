@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Daybook",
+    "name": "DayBook",
     "slug": "daybook",
     "scheme": "daybook",
     "version": "0.1.0",
@@ -14,7 +14,7 @@
     "android": {
       "package": "app.daybook",
       "adaptiveIcon": {
-        "backgroundColor": "#F6F1EA",
+        "backgroundColor": "#FF5A1F",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -70,16 +70,6 @@
       "output": "single",
       "favicon": "./assets/favicon.png",
       "backgroundColor": "#F6F1EA"
-    },
-    "extra": {
-      "router": {
-        "asyncRoutes": {
-          "web": true
-        }
-      },
-      "eas": {
-        "projectId": "14f1f712-6701-4be6-b3d8-b51b71fe2fef"
-      }
     }
   }
 }

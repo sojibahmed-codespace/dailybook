@@ -1,5 +1,6 @@
-import { memo, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import { AppText } from '@/components/AppText';
 import { withAlpha } from '@/lib/color';
@@ -31,6 +32,8 @@ export const BarChart = memo(function BarChart({ buckets, values, currency, colo
   const [width, setWidth] = useState(0);
   const n = buckets.length;
   const colWidth = n > 0 ? (width - gap * (n - 1)) / n : 0;
+  // Bars rise one after another, left to right, over about half a second.
+  const staggerMs = n > 0 ? Math.max(8, Math.round(300 / n)) : 0;
 
   // The line above the chart: the picked bar, or the biggest one.
   const top = selected ?? (max > 0 ? values.indexOf(max) : null);
@@ -46,11 +49,15 @@ export const BarChart = memo(function BarChart({ buckets, values, currency, colo
       </AppText>
       <View style={[styles.plot, { height, gap }]}>
         {average !== null && max > 0 ? (
-          <View pointerEvents="none" style={[styles.avg, { bottom: Math.min(height, average * scale), borderTopColor: t.c.textMuted }]}>
+          <Animated.View
+            key={`avg-${Math.round(average)}`}
+            entering={FadeIn.delay(450).duration(300)}
+            pointerEvents="none"
+            style={[styles.avg, { bottom: Math.min(height, average * scale), borderTopColor: t.c.textMuted }]}>
             <AppText variant="small" color={t.c.textMuted} style={[styles.avgLabel, { backgroundColor: t.c.surface }]}>
               avg
             </AppText>
-          </View>
+          </Animated.View>
         ) : null}
         {buckets.map((b, i) => {
           const v = values[i] ?? 0;
@@ -65,13 +72,10 @@ export const BarChart = memo(function BarChart({ buckets, values, currency, colo
               accessibilityState={{ selected: on }}
               style={[styles.col, { height }]}
             >
-              <View
-                style={[
-                  styles.bar,
-                  v > 0
-                    ? { height: Math.max(3, v * scale), backgroundColor: faded ? withAlpha(color, 0.3) : color }
-                    : { height: 2, backgroundColor: t.c.border },
-                ]}
+              <Bar
+                height={v > 0 ? Math.max(3, v * scale) : 2}
+                color={v > 0 ? (faded ? withAlpha(color, 0.3) : color) : t.c.border}
+                delay={Math.min(i * staggerMs, 360)}
               />
             </Pressable>
           );
@@ -97,6 +101,20 @@ export const BarChart = memo(function BarChart({ buckets, values, currency, colo
       </View>
     </View>
   );
+});
+
+/**
+ * One bar. A new bar grows up from the baseline; when the numbers change, it
+ * slides from its old height to the new one. Runs on the UI thread, so it
+ * stays smooth on slow phones.
+ */
+const Bar = memo(function Bar({ height, color, delay }: { height: number; color: string; delay: number }) {
+  const h = useSharedValue(0);
+  useEffect(() => {
+    h.value = withDelay(delay, withTiming(height, { duration: 520, easing: Easing.out(Easing.cubic) }));
+  }, [h, height, delay]);
+  const style = useAnimatedStyle(() => ({ height: h.value }));
+  return <Animated.View style={[styles.bar, { backgroundColor: color }, style]} />;
 });
 
 const LABEL_WIDTH = 40;

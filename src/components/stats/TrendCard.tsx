@@ -1,7 +1,7 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/Icon';
 import { AppText } from '@/components/AppText';
 import { Money } from '@/components/Money';
 import { useLiveQuery } from '@/db/live';
@@ -87,7 +87,7 @@ export const TrendCard = memo(function TrendCard({ type, currency, period, categ
           accessibilityLabel={`${changeText}, ${formatRange(before)}: ${formatMoney(previous, currency)}`}
         >
           {change !== null && change !== 0 ? (
-            <MaterialCommunityIcons name={up ? 'arrow-up' : 'arrow-down'} size={16} color={changeColor} />
+            <Icon name={up ? 'arrow-up' : 'arrow-down'} size={16} color={changeColor} />
           ) : null}
           <AppText variant="small" color={changeColor} style={styles.grow}>
             {changeText}

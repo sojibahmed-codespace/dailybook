@@ -1,13 +1,13 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 
+import { Icon, type IconName } from '@/components/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { AppText } from './AppText';
 
 type Props = {
   label: string;
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  icon: IconName;
   onPress: () => void;
   /** ink: the main action. outline: a second choice. danger: deletes things. */
   tone?: 'ink' | 'outline' | 'danger';
@@ -38,7 +38,7 @@ export function PillButton({ label, icon, onPress, tone = 'ink', disabled, busy 
         },
       ]}
     >
-      {busy ? <ActivityIndicator color={fg} /> : <MaterialCommunityIcons name={icon} size={20} color={fg} />}
+      {busy ? <ActivityIndicator color={fg} /> : <Icon name={icon} size={20} color={fg} />}
       <AppText variant="label" color={fg} style={{ fontWeight: '700' }}>
         {label}
       </AppText>

@@ -1,11 +1,11 @@
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { memo } from 'react';
 import { Pressable } from 'react-native';
 
+import { Icon, type IconName } from '@/components/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type Props = {
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  icon: IconName;
   label: string;
   onPress: () => void;
   size?: number;
@@ -33,7 +33,7 @@ export const IconButton = memo(function IconButton({ icon, label, onPress, size 
         opacity: disabled ? 0.4 : 1,
       }}
     >
-      <MaterialCommunityIcons name={icon} size={22} color={t.c.text} />
+      <Icon name={icon} size={22} color={t.c.text} />
     </Pressable>
   );
 });
