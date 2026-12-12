@@ -155,6 +155,7 @@ export function recentEntries(currency: string, end: number, days = RECENT_DAYS)
       isEmoji: categories.isEmoji,
       color: categories.color,
       accountName: accounts.name,
+      at: entries.createdAt,
     })
     .from(entries)
     .innerJoin(categories, eq(entries.categoryId, categories.id))
@@ -162,6 +163,28 @@ export function recentEntries(currency: string, end: number, days = RECENT_DAYS)
     .where(and(eq(entries.currency, currency), between(entries.epochDay, end - days + 1, end)))
     .orderBy(desc(entries.epochDay), desc(entries.createdAt))
     .all();
+}
+
+export type RecentTransfer = {
+  id: number;
+  amount: number;
+  epochDay: number;
+  at: number;
+  note: string | null;
+  fromName: string;
+  toName: string;
+};
+
+/** Transfers in the same days as recentEntries: shown in Recent as neutral rows (they don't change the total). */
+export function recentTransfers(currency: string, end: number, days = RECENT_DAYS): RecentTransfer[] {
+  return db.all<RecentTransfer>(sql`
+    SELECT t.id, t.amount, t.epoch_day AS epochDay, t.created_at AS at, t.note, fa.name AS fromName, ta.name AS toName
+    FROM transfers t
+    JOIN accounts fa ON fa.id = t.from_account_id
+    JOIN accounts ta ON ta.id = t.to_account_id
+    WHERE t.currency = ${currency} AND t.epoch_day BETWEEN ${end - days + 1} AND ${end}
+    ORDER BY t.epoch_day DESC, t.created_at DESC, t.id DESC
+  `);
 }
 
 /**

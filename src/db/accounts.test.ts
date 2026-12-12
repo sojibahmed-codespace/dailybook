@@ -274,6 +274,30 @@ describe('transfers', () => {
     expect(a.getTransfer(id)).toMatchObject({ feeEntryId: null, fee: 0 });
   });
 
+  it('starts a new transfer on the last pair used, or on the account it was opened from', () => {
+    expect(a.defaultTransferPair()).toBeNull(); // only Cash
+    const b = bkash();
+    const bank = a.createAccount({ name: 'Bank', kind: 'BANK', icon: 'bank', color: '#2F80ED' }, 11);
+    expect(a.defaultTransferPair()).toEqual({ from: b, to: 1 }); // second → first
+    a.addTransfer({ fromAccountId: bank, toAccountId: b, amount: 100, currency: 'BDT', epochDay: d(6), note: null, fee: 0 }, 20);
+    expect(a.defaultTransferPair()).toEqual({ from: bank, to: b });
+    expect(a.defaultTransferPair(bank)).toEqual({ from: bank, to: b });
+    expect(a.defaultTransferPair(1)).toEqual({ from: 1, to: b }); // first other account
+    a.archiveAccount(bank);
+    expect(a.defaultTransferPair()).toEqual({ from: b, to: 1 });
+    expect(a.defaultTransferPair(bank)).toEqual({ from: b, to: 1 }); // archived: ignored
+  });
+
+  it('lists recent transfers with both account names', () => {
+    const b = bkash();
+    a.addTransfer({ fromAccountId: b, toAccountId: 1, amount: 1000, currency: 'BDT', epochDay: d(6), note: 'ATM', fee: 0 }, 7);
+    a.addTransfer({ fromAccountId: b, toAccountId: 1, amount: 50, currency: 'USD', epochDay: d(6), note: null, fee: 0 }, 8);
+    a.addTransfer({ fromAccountId: 1, toAccountId: b, amount: 9, currency: 'BDT', epochDay: d(1), note: null, fee: 0 }, 9);
+    expect(q.recentTransfers('BDT', d(8))).toEqual([ // 2–8 Dec
+      { id: 1, amount: 1000, epochDay: d(6), at: 7, note: 'ATM', fromName: 'bKash', toName: 'Cash' },
+    ]);
+  });
+
   it('refuses nonsense', () => {
     const b = bkash();
     const ok = { fromAccountId: b, toAccountId: 1, amount: 1000, currency: 'BDT', epochDay: d(6), note: null, fee: 0 };

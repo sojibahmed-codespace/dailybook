@@ -72,15 +72,37 @@ export const AccountsCard = memo(function AccountsCard({ currency, range }: Prop
           <Icon name="chevron-right" size={20} color={t.c.textFaint} />
         </Pressable>
       ))}
+      {accounts.filter((a) => !a.archived).length > 1 ? (
+        <Pressable
+          onPress={() => router.push({ pathname: '/transfer', params: { currency } })}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.move,
+            { borderColor: t.c.border, borderRadius: t.radius.full, opacity: pressed ? 0.6 : 1 },
+          ]}
+        >
+          <Icon name="swap-vertical" size={18} color={t.c.text} />
+          <AppText variant="label">Move money</AppText>
+        </Pressable>
+      ) : null}
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  card: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 6 },
+  card: { paddingHorizontal: 18, paddingTop: 16, paddingBottom: 14 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, borderTopWidth: StyleSheet.hairlineWidth },
   icon: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   grow: { flex: 1 },
   bold: { fontWeight: '700' },
+  move: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    height: 44,
+    borderWidth: 1,
+    marginTop: 6,
+  },
 });

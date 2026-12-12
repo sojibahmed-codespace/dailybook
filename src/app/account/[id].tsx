@@ -11,7 +11,7 @@ import { IconButton } from '@/components/IconButton';
 import { CurrencySign, Money } from '@/components/Money';
 import { showSnackbar } from '@/components/Snackbar';
 import { PeriodPicker } from '@/components/stats/PeriodPicker';
-import { deleteAdjustment, findAccount, restoreAdjustment, setBalance } from '@/db/accounts';
+import { deleteAdjustment, findAccount, listActiveAccounts, restoreAdjustment, setBalance } from '@/db/accounts';
 import { type TableName, useLiveQuery } from '@/db/live';
 import { type AccountActivityRow, accountActivity, accountBalance } from '@/db/queries';
 import type { AccountKind } from '@/db/schema';
@@ -24,6 +24,14 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 const LIMIT = 500;
 const MONEY_TABLES: TableName[] = ['entries', 'categories', 'loan_entries', 'transfers', 'adjustments', 'accounts', 'people'];
+
+const twoActiveAccounts = () => listActiveAccounts().length > 1;
+
+/** Transfers and loans open their own edit screens. */
+function openRow(r: AccountActivityRow) {
+  if (r.kind === 'transfer-in' || r.kind === 'transfer-out') router.push({ pathname: '/transfer', params: { id: String(r.id) } });
+  else if (r.kind === 'loan') router.push({ pathname: '/loan-edit', params: { id: String(r.id) } });
+}
 
 const KIND_LABEL: Record<AccountKind, string> = {
   CASH: 'Cash in hand',
@@ -82,6 +90,7 @@ export default function AccountScreen() {
   }
 
   const [editing, setEditing] = useState(false);
+  const canMove = useLiveQuery(['accounts'], twoActiveAccounts);
 
   if (!account || !money) {
     return (
@@ -157,14 +166,26 @@ export default function AccountScreen() {
             </AppText>
           ) : null}
           {!archived && !editing ? (
-            <Pressable
-              onPress={() => setEditing(true)}
-              accessibilityRole="button"
-              style={[styles.outline, { borderColor: t.c.border, borderRadius: t.radius.full }]}
-            >
-              <Icon name="scale-balance" size={18} color={t.c.text} />
-              <AppText variant="label">Set balance</AppText>
-            </Pressable>
+            <View style={styles.actions}>
+              {canMove ? (
+                <Pressable
+                  onPress={() => router.push({ pathname: '/transfer', params: { from: String(account.id), currency } })}
+                  accessibilityRole="button"
+                  style={[styles.outline, { borderColor: t.c.border, borderRadius: t.radius.full }]}
+                >
+                  <Icon name="swap-vertical" size={18} color={t.c.text} />
+                  <AppText variant="label">Move money</AppText>
+                </Pressable>
+              ) : null}
+              <Pressable
+                onPress={() => setEditing(true)}
+                accessibilityRole="button"
+                style={[styles.outline, { borderColor: t.c.border, borderRadius: t.radius.full }]}
+              >
+                <Icon name="scale-balance" size={18} color={t.c.text} />
+                <AppText variant="label">Set balance</AppText>
+              </Pressable>
+            </View>
           ) : null}
         </View>
 
@@ -258,8 +279,14 @@ function ActivityRow({
   const t = useTheme();
   const d = describe(row);
   const tint = row.color ?? t.c.textMuted;
+  const opens = row.kind === 'transfer-in' || row.kind === 'transfer-out' || row.kind === 'loan';
   return (
-    <View style={[styles.entry, { borderTopColor: t.c.border }]}>
+    <Pressable
+      disabled={!opens}
+      onPress={() => openRow(row)}
+      accessibilityRole={opens ? 'button' : undefined}
+      style={({ pressed }) => [styles.entry, { borderTopColor: t.c.border, opacity: pressed ? 0.6 : 1 }]}
+    >
       {d.icon === null ? (
         <CategoryIcon icon={row.icon ?? 'shape-outline'} isEmoji={row.isEmoji} color={tint} size={36} />
       ) : (
@@ -288,7 +315,7 @@ function ActivityRow({
       {row.kind === 'correction' ? (
         <IconButton icon="delete-outline" label="Delete correction" size={36} onPress={() => onDeleteCorrection(row.id)} />
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 
@@ -400,14 +427,15 @@ const styles = StyleSheet.create({
   stat: { flex: 1, gap: 4 },
   statLabel: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },
+  actions: { flexDirection: 'row', gap: 8, marginTop: 4 },
   outline: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
     height: 44,
     borderWidth: 1,
-    marginTop: 4,
   },
   list: { gap: 12 },
   centerText: { textAlign: 'center' },

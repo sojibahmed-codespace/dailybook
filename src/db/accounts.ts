@@ -137,10 +137,11 @@ export function listActiveAccounts(): Account[] {
   return db.select().from(accounts).where(isNull(accounts.archivedAt)).orderBy(asc(accounts.position), asc(accounts.id)).all();
 }
 
-/** The accounts a picker shows: the active ones, plus `keepId` if it's archived (an old record being edited). */
-export function pickerAccounts(keepId?: number): Account[] {
+/** The accounts a picker shows: the active ones, plus any of `keepIds` that are archived (an old record being edited). */
+export function pickerAccounts(...keepIds: (number | undefined)[]): Account[] {
   const list = listActiveAccounts();
-  if (keepId !== undefined && !list.some((a) => a.id === keepId)) {
+  for (const keepId of keepIds) {
+    if (keepId === undefined || list.some((a) => a.id === keepId)) continue;
     const kept = getAccount(db, keepId);
     if (kept) list.push(kept);
   }
@@ -265,6 +266,30 @@ export function addTransfer(input: TransferInput, now: number = Date.now()): num
       .returning({ id: transfers.id })
       .get().id;
   });
+}
+
+/**
+ * Where a new transfer starts: `from` if given, otherwise the last transfer's
+ * accounts (people repeat the same move, e.g. bKash → Cash), otherwise the
+ * second account → the first. Archived accounts are skipped. Null with fewer
+ * than two active accounts.
+ */
+export function defaultTransferPair(from?: number): { from: number; to: number } | null {
+  const active = listActiveAccounts();
+  if (active.length < 2) return null;
+  const isActive = (id: number | undefined): id is number => id !== undefined && active.some((a) => a.id === id);
+  const last = db
+    .select({ from: transfers.fromAccountId, to: transfers.toAccountId })
+    .from(transfers)
+    .orderBy(desc(transfers.createdAt), desc(transfers.id))
+    .limit(1)
+    .get();
+  if (isActive(from)) {
+    const to = last && last.from === from && isActive(last.to) ? last.to : active.find((a) => a.id !== from)!.id;
+    return { from, to };
+  }
+  if (last && isActive(last.from) && isActive(last.to)) return { from: last.from, to: last.to };
+  return { from: active[1]!.id, to: active[0]!.id };
 }
 
 export type TransferWithFee = Transfer & { fee: number };

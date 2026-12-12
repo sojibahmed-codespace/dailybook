@@ -188,7 +188,12 @@ Developer: MERN background, a little React Native.
    - Account page (`src/app/account/[id].tsx`): week / month / year / custom periods and currency chips like Statistics; balance at the end of the period, money in, money out, the starting balance and, separately, balance corrections (they fix the count, so they're not money in or out). History is grouped by day with each day's closing balance: entries, loans ("Given to / Got from"), transfers ("To / From"), corrections. A transfer's fee is listed right under the transfer.
    - Set balance: type what you really have; the difference is saved for today as a correction (`setBalance`), with Undo. A correction can be deleted from the history (with Undo).
    - Developer lab → Accounts → "Move 1,000 Bank → bKash (fee 18.50)" makes a sample transfer until the transfer sheet (step 4) exists.
-4. Transfers (fee as expense).
+4. ✅ Transfers (done 12 Dec 2026).
+   - "Move money" screen (`src/app/transfer.tsx`): amount, From and To account chips (picking the account already on the other side swaps them; a swap button too), an optional fee, date and note. It shows what both accounts will have afterwards. Opened from the Home accounts card, from an account page (starting from that account), and by tapping a transfer to edit or delete it (with Undo).
+   - A new transfer starts on the last pair used (people repeat the same move, e.g. bKash → Cash), otherwise the second account → the first (`defaultTransferPair`).
+   - The fee is saved as an expense in "Fees & charges" from the From account, so it counts in Spent; the transfer itself doesn't.
+   - Recent shows transfers as grey "bKash → Cash" rows without a sign, with their fee just under them; tap to edit, swipe to delete. On an account page, transfers and loans open their edit screens.
+   - The lab's sample-transfer button is gone.
 5. Menu → Accounts and the setup card.
 6. (Later) Statistics filter by account.
 
